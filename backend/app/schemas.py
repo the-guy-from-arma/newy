@@ -116,7 +116,6 @@ class BreakStart(BaseModel):
     break_type: str = "rest"
     started_at: datetime | None = None
     notes: str | None = None
-    location_name: str | None = None
     arrival_confirmed: bool = False
     tally_gross_earnings: Decimal | None = Field(default=None, ge=0)
     tally_tips: Decimal | None = Field(default=None, ge=0)

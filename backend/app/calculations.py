@@ -64,7 +64,7 @@ def break_status(minutes: int) -> dict[str, str | int]:
         next_due = (intervals + 1) * BREAK_INTERVAL_MINUTES
         return {
             "level": "due",
-            "message": "Break due: head to your closest safe comfort zone, park, and confirm arrival to begin a 15 minute reset.",
+            "message": "Break due: find a safe rest stop, park, and confirm arrival to begin a 15 minute reset.",
             "suggested_minutes": 15,
             "next_due_minutes": next_due,
         }

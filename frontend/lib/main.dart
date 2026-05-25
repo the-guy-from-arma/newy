@@ -10,7 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8000');
-const appVersionLabel = 'v0.2.1 (Build 3)';
+const appVersionLabel = 'v0.2.1 (Build 4)';
 const disclaimer =
     'GigOS is an independent driver companion for route, mileage, speed-summary, break, vehicle-cost, and earnings tracking. Not affiliated with Uber, DoorDash, Grubhub, Instacart, Amazon Flex, or any delivery platform.';
 
@@ -1414,7 +1414,7 @@ class _ActiveShiftCardState extends State<ActiveShiftCard> {
       final shiftForBreak = Map<String, dynamic>.from(widget.shift);
       shiftForBreak.addAll(summary);
       final result = await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => ComfortStopPage(api: widget.api, shift: shiftForBreak, breakType: breakType, summary: summary)),
+        MaterialPageRoute(builder: (_) => RestStopPage(api: widget.api, shift: shiftForBreak, breakType: breakType, summary: summary)),
       );
       if (result != null) widget.onChanged();
     } catch (err) {
@@ -1613,7 +1613,7 @@ class _ActiveBreakButtonState extends State<ActiveBreakButton> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(remainingSeconds == 0 ? 'Reset complete' : '$minutes:$seconds', style: const TextStyle(color: AppPalette.navy, fontSize: 27, fontWeight: FontWeight.w900)),
-                Text(remainingSeconds == 0 ? 'Ready when you are' : 'comfort break remaining', style: const TextStyle(color: AppPalette.muted, fontSize: 12)),
+                Text(remainingSeconds == 0 ? 'Ready when you are' : 'rest break remaining', style: const TextStyle(color: AppPalette.muted, fontSize: 12)),
               ],
             ),
           ],
@@ -1626,7 +1626,7 @@ class _ActiveBreakButtonState extends State<ActiveBreakButton> {
         ),
         const SizedBox(height: 8),
         Text(tips[tipIndex], style: const TextStyle(color: AppPalette.muted)),
-        if (manual) const Text('This older recorded stop still needs a complete 15 minute comfort break before more deliveries.', style: TextStyle(color: AppPalette.coral)),
+        if (manual) const Text('This older recorded stop still needs a complete 15 minute rest break before more deliveries.', style: TextStyle(color: AppPalette.coral)),
       ],
     );
   }
@@ -2089,7 +2089,7 @@ class _BreaksPageState extends State<BreaksPage> {
       if (!mounted) return;
       final current = Map<String, dynamic>.from(shift)..addAll(summary);
       final result = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(builder: (_) => ComfortStopPage(api: widget.api, shift: current, breakType: type, summary: summary)),
+        MaterialPageRoute(builder: (_) => RestStopPage(api: widget.api, shift: current, breakType: type, summary: summary)),
       );
       if (result == true) {
         await load();
@@ -2132,7 +2132,7 @@ class _BreaksPageState extends State<BreaksPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('RESET ROUTINE', style: TextStyle(color: AppPalette.muted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-                    Text('Comfort Breaks', style: TextStyle(color: AppPalette.navy, fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -.6)),
+                    Text('Rest Breaks', style: TextStyle(color: AppPalette.navy, fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -.6)),
                   ],
                 ),
               ],
@@ -2152,12 +2152,12 @@ class _BreaksPageState extends State<BreaksPage> {
                     const SizedBox(height: 8),
                     Text(
                       required
-                          ? 'Do not record another delivery. Head to your closest safe comfort zone, park, then tap arrival to begin your 15 minute reset.'
-                          : 'After 80 minutes online or 5 completed deliveries, head to your closest safe comfort zone. You decide the safe place; GigOS times the reset once you arrive.',
+                          ? 'Do not record another delivery. Find a safe place to rest, park, then tap arrival to begin your 15 minute reset.'
+                          : 'After 80 minutes online or 5 completed deliveries, take a rest break at a safe place you choose. GigOS times the reset once you arrive.',
                       style: TextStyle(color: required ? AppPalette.coral : AppPalette.muted, height: 1.45),
                     ),
                     const SizedBox(height: 14),
-                    const ComfortSteps(),
+                    const RestSteps(),
                   ],
                 ),
               ),
@@ -2169,7 +2169,7 @@ class _BreaksPageState extends State<BreaksPage> {
               const RoundedNotice(
                 icon: Icons.play_circle_outline_rounded,
                 title: 'Start a shift first',
-                body: 'Your comfort-break timer is available once a driving shift is running.',
+                body: 'Your rest-break timer is available once a driving shift is running.',
                 color: AppPalette.mintPale,
               ),
             if (activeBreak != null)
@@ -2195,7 +2195,7 @@ class _BreaksPageState extends State<BreaksPage> {
                   onPressed: allowed ? () => beginBreak('rest') : null,
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), backgroundColor: required ? AppPalette.coral : AppPalette.navy),
                   icon: const Icon(Icons.directions_car_rounded),
-                  label: Text(required ? 'Head to comfort zone now' : 'Begin comfort stop'),
+                  label: Text(required ? 'Find a safe rest stop now' : 'Begin rest stop'),
                 ),
               ),
               const SizedBox(height: 9),
@@ -2234,9 +2234,9 @@ class RecoveryHero extends StatelessWidget {
               children: [
                 Text('BREATHE. PARK. RESET.', style: TextStyle(color: AppPalette.gold, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.3)),
                 SizedBox(height: 8),
-                Text('Your comfort zone is your call.', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 19, height: 1.2)),
+                Text('Take a real rest stop.', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 19, height: 1.2)),
                 SizedBox(height: 6),
-                Text('No map hunting. Just find a safe familiar stop.', style: TextStyle(color: Color(0xffcbd6e2), fontSize: 12, height: 1.35)),
+                Text('No assigned destination. Just find a safe familiar stop.', style: TextStyle(color: Color(0xffcbd6e2), fontSize: 12, height: 1.35)),
               ],
             ),
           ),
@@ -2300,25 +2300,25 @@ class _RecoveryBeaconState extends State<RecoveryBeacon> with SingleTickerProvid
   }
 }
 
-class ComfortSteps extends StatelessWidget {
-  const ComfortSteps({super.key});
+class RestSteps extends StatelessWidget {
+  const RestSteps({super.key});
 
   @override
   Widget build(BuildContext context) {
     return const Row(
       children: [
-        Expanded(child: ComfortStep(number: '1', label: 'Find safe stop')),
+        Expanded(child: RestStep(number: '1', label: 'Find safe stop')),
         SizedBox(width: 7),
-        Expanded(child: ComfortStep(number: '2', label: 'Park & arrive')),
+        Expanded(child: RestStep(number: '2', label: 'Park & arrive')),
         SizedBox(width: 7),
-        Expanded(child: ComfortStep(number: '3', label: 'Reset 15 min')),
+        Expanded(child: RestStep(number: '3', label: 'Reset 15 min')),
       ],
     );
   }
 }
 
-class ComfortStep extends StatelessWidget {
-  const ComfortStep({super.key, required this.number, required this.label});
+class RestStep extends StatelessWidget {
+  const RestStep({super.key, required this.number, required this.label});
   final String number;
   final String label;
 
@@ -2337,20 +2337,18 @@ class ComfortStep extends StatelessWidget {
   }
 }
 
-class ComfortStopPage extends StatefulWidget {
-  const ComfortStopPage({super.key, required this.api, required this.shift, required this.breakType, required this.summary});
+class RestStopPage extends StatefulWidget {
+  const RestStopPage({super.key, required this.api, required this.shift, required this.breakType, required this.summary});
   final ApiClient api;
   final Map<String, dynamic> shift;
   final String breakType;
   final Map<String, dynamic> summary;
 
   @override
-  State<ComfortStopPage> createState() => _ComfortStopPageState();
+  State<RestStopPage> createState() => _RestStopPageState();
 }
 
-class _ComfortStopPageState extends State<ComfortStopPage> {
-  final comfortZones = const ['Fuel stop', 'Rest area', 'Coffee stop', 'Familiar safe parking'];
-  String selectedZone = 'Familiar safe parking';
+class _RestStopPageState extends State<RestStopPage> {
   bool saving = false;
 
   Future<void> confirmArrival() async {
@@ -2359,8 +2357,7 @@ class _ComfortStopPageState extends State<ComfortStopPage> {
       await widget.api.request('POST', '/shifts/${widget.shift['id']}/breaks/start', body: {
         'break_type': widget.breakType,
         'arrival_confirmed': true,
-        'location_name': selectedZone,
-        'notes': 'Driver confirmed they arrived and safely parked at their selected comfort zone.',
+        'notes': 'Driver confirmed they arrived and safely parked before starting the rest break.',
         'tally_gross_earnings': widget.summary['gross_earnings'],
         'tally_tips': widget.summary['tips'],
         'tally_trips': widget.summary['trips'],
@@ -2368,7 +2365,7 @@ class _ComfortStopPageState extends State<ComfortStopPage> {
         'tally_active_minutes': widget.summary['active_minutes'],
         'tally_daily_minutes': widget.summary['daily_minutes'],
       });
-      showPwaNotification('Reset started', 'Your 15 minute comfort break is running.');
+      showPwaNotification('Reset started', 'Your 15 minute rest break is running.');
       if (!mounted) return;
       await showDialog<void>(context: context, builder: (_) => const ResetStartedDialog());
       if (mounted) Navigator.of(context).pop(true);
@@ -2383,7 +2380,7 @@ class _ComfortStopPageState extends State<ComfortStopPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Comfort stop')),
+      appBar: AppBar(title: const Text('Rest stop')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
@@ -2397,27 +2394,14 @@ class _ComfortStopPageState extends State<ComfortStopPage> {
               children: [
                 RecoveryBeacon(),
                 SizedBox(height: 12),
-                Text('Head to your closest comfort zone', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, height: 1.18)),
+                Text('Find a safe place to rest', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, height: 1.18)),
                 SizedBox(height: 8),
-                Text('Choose any safe, legal, familiar place where you can park and step out of delivery mode for a moment.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xffcbd6e2), height: 1.4)),
+                Text('Park somewhere safe and legal, then return here to begin your required reset timer.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xffcbd6e2), height: 1.4)),
               ],
             ),
           ),
           const SizedBox(height: 15),
-          const ComfortSteps(),
-          const SizedBox(height: 18),
-          Text('What kind of stop did you choose?', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: comfortZones.map((zone) => ChoiceChip(
-              label: Text(zone),
-              selected: selectedZone == zone,
-              selectedColor: AppPalette.mintPale,
-              onSelected: (_) => setState(() => selectedZone = zone),
-            )).toList(),
-          ),
+          const RestSteps(),
           const SizedBox(height: 18),
           Container(
             padding: const EdgeInsets.all(15),
@@ -2847,7 +2831,7 @@ class PrivacyPage extends StatelessWidget {
           RoundedNotice(
             icon: Icons.location_on_outlined,
             title: 'GPS summary only',
-            body: 'When you start route recording, GigOS saves traveled miles and MPH summaries for your shift. It does not save a breadcrumb map of your route.',
+            body: 'When you start route recording, GigOS saves traveled miles and MPH summaries for your shift. It does not save raw position history or a breadcrumb trail of your route.',
             color: AppPalette.bluePale,
           ),
           SizedBox(height: 12),

@@ -122,7 +122,7 @@ The frontend includes a web manifest, Apple mobile web app tags, theme color, an
 
 Break companion:
 
-- Every 80 minutes: prompt for a driver-confirmed comfort break
+- Every 80 minutes: prompt for a driver-confirmed rest break
 - 8 hours: fatigue warning
 
 Vehicle profile:
@@ -143,7 +143,7 @@ Break safety plan:
 
 - GigOS prompts for a 15 minute recovery stop after 80 minutes online.
 - Five completed deliveries since the previous break require a stop before another delivery can be counted.
-- The driver chooses their closest safe comfort zone and taps arrival only after safely parking; no break map or location coordinate is saved.
+- The driver finds a safe rest stop and taps arrival only after safely parking; GigOS does not suggest or save a rest destination.
 - An 8 hour shift produces a fatigue warning. These configurable in-app safety rules are not a representation of every jurisdiction's labor or driving-rest requirements.
 
 Versioning:

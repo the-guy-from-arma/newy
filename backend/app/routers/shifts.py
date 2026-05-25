@@ -70,16 +70,16 @@ def serialize_shift(shift: Shift) -> ShiftRead:
     status_payload["manual_followup_trips_remaining"] = max(MANUAL_FOLLOWUP_TRIPS - shift.manual_break_followup_trips, 0)
     if manual_due:
         status_payload["level"] = "required"
-        status_payload["message"] = "Recovery break required: head to your closest safe comfort zone, park, and confirm arrival before taking more orders."
+        status_payload["message"] = "Recovery break required: find a safe rest stop, park, and confirm arrival before taking more orders."
     elif shift.break_required:
         status_payload["level"] = "required"
-        status_payload["message"] = "Break required: 5 deliveries completed since your last stop. Head to your closest safe comfort zone and confirm once parked."
+        status_payload["message"] = "Break required: 5 deliveries completed since your last stop. Find a safe rest stop and confirm once parked."
     elif shift.manual_break_followup_due_at is not None:
         due_at = as_utc(shift.manual_break_followup_due_at)
         remaining = max(int(((due_at or now) - now).total_seconds() // 60), 0)
         trips_left = max(MANUAL_FOLLOWUP_TRIPS - shift.manual_break_followup_trips, 0)
         status_payload["level"] = "manual recovery"
-        status_payload["message"] = f"Recovery due soon: arrive at a safe comfort zone in {remaining} minute(s) or after {trips_left} more delivery(s)."
+        status_payload["message"] = f"Recovery due soon: take a safe rest stop in {remaining} minute(s) or after {trips_left} more delivery(s)."
     return ShiftRead(
         id=shift.id,
         user_id=shift.user_id,
@@ -260,7 +260,7 @@ def start_break(shift_id: int, payload: BreakStart, db: Session = Depends(get_db
     if payload.break_type not in {"emergency", "lunch"} and minutes < 80 and not required_break:
         raise HTTPException(status_code=409, detail="Breaks unlock after 80 minutes online or once 5 completed orders require a break")
     if not payload.arrival_confirmed:
-        raise HTTPException(status_code=409, detail="Confirm that you have arrived and safely parked at your comfort zone to start the break timer")
+        raise HTTPException(status_code=409, detail="Confirm that you have arrived and safely parked at a rest stop to start the break timer")
     active_break = db.scalar(select(Break).where(Break.shift_id == shift_id, Break.ended_at.is_(None)))
     if active_break:
         raise HTTPException(status_code=409, detail="This shift already has an active break")
@@ -281,7 +281,7 @@ def start_break(shift_id: int, payload: BreakStart, db: Session = Depends(get_db
         started_at=now_utc(),
         break_type=payload.break_type,
         notes=payload.notes,
-        location_name=payload.location_name or "Driver-confirmed comfort zone",
+        location_name=None,
         latitude=None,
         longitude=None,
         confirmed_at=now_utc(),
