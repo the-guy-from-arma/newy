@@ -103,8 +103,6 @@ The frontend includes a web manifest, Apple mobile web app tags, theme color, an
 - `PATCH /breaks/{id}/end`
 - `GET /reports/weekly`
 - `GET /export/csv`
-- `GET /locations/break-zones`
-- `GET /locations/activity`
 - `GET /vehicles/catalog`
 - `GET /vehicles`
 - `GET /vehicles/active`
@@ -124,14 +122,8 @@ The frontend includes a web manifest, Apple mobile web app tags, theme color, an
 
 Break companion:
 
-- Every 80 minutes: prompt for a geo-confirmed break
+- Every 80 minutes: prompt for a driver-confirmed comfort break
 - 8 hours: fatigue warning
-
-Location intelligence:
-
-- `GET /locations/break-zones` uses public OpenStreetMap Overpass POI data to find nearby 24-hour fuel/convenience locations and other rest stops.
-- `GET /locations/activity` estimates hot zones from public restaurant, cafe, convenience, supermarket, and retail POI density.
-- These are open-data estimates, not Uber, DoorDash, Grubhub, Instacart, Amazon Flex, or delivery-platform order metrics.
 
 Vehicle profile:
 
@@ -151,7 +143,7 @@ Break safety plan:
 
 - GigOS prompts for a 15 minute recovery stop after 80 minutes online.
 - Five completed deliveries since the previous break require a stop before another delivery can be counted.
-- A manual override is limited to 7.5 minutes and requires a confirmed 15 minute follow-up within 45 minutes or after three more deliveries.
+- The driver chooses their closest safe comfort zone and taps arrival only after safely parking; no break map or location coordinate is saved.
 - An 8 hour shift produces a fatigue warning. These configurable in-app safety rules are not a representation of every jurisdiction's labor or driving-rest requirements.
 
 ## Security Notes

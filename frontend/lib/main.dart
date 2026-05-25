@@ -392,13 +392,34 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final pages = [
       DashboardPage(api: widget.api, refreshTick: refreshTick, onChanged: refresh, onOpenTab: (value) => setState(() => index = value)),
-      ZonesPage(api: widget.api),
+      BreaksPage(api: widget.api, refreshTick: refreshTick, onChanged: refresh),
       WeeklyPage(api: widget.api, refreshTick: refreshTick),
       SettingsPage(user: widget.user, api: widget.api, onLogout: widget.onLogout),
     ];
     return Scaffold(
       extendBody: true,
-      body: pages[index],
+      body: Stack(
+        children: List.generate(pages.length, (pageIndex) {
+          final selected = pageIndex == index;
+          return IgnorePointer(
+            ignoring: !selected,
+            child: TickerMode(
+              enabled: selected,
+              child: AnimatedOpacity(
+                opacity: selected ? 1 : 0,
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutCubic,
+                child: AnimatedSlide(
+                  offset: selected ? Offset.zero : const Offset(.025, 0),
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeOutCubic,
+                  child: pages[pageIndex],
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(10, 0, 10, 8),
         child: Container(
@@ -566,22 +587,24 @@ class _DashboardPageState extends State<DashboardPage> {
               Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
               const SizedBox(height: 10),
             ],
-            RouteHeroCard(
-              active: active,
-              grossToday: grossToday,
-              weekMiles: weekMiles,
-              todayWear: todayWear,
-              busy: shiftBusy,
-              onShiftAction: shiftBusy ? null : active == null ? startShift : () => endShift(active),
+            RevealIn(
+              child: RouteHeroCard(
+                active: active,
+                grossToday: grossToday,
+                weekMiles: weekMiles,
+                todayWear: todayWear,
+                busy: shiftBusy,
+                onShiftAction: shiftBusy ? null : active == null ? startShift : () => endShift(active),
+              ),
             ),
             if (active != null) ...[
               const SizedBox(height: 12),
-              LiveRouteTracker(api: widget.api, shift: active, onChanged: widget.onChanged),
+              RevealIn(delay: const Duration(milliseconds: 70), child: LiveRouteTracker(api: widget.api, shift: active, onChanged: widget.onChanged)),
               const SizedBox(height: 12),
-              ActiveShiftCard(api: widget.api, shift: active, vehicle: activeVehicle, onChanged: widget.onChanged),
+              RevealIn(delay: const Duration(milliseconds: 120), child: ActiveShiftCard(api: widget.api, shift: active, vehicle: activeVehicle, onChanged: widget.onChanged)),
             ] else ...[
               const SizedBox(height: 12),
-              const SafetyPlanCard(),
+              const RevealIn(delay: Duration(milliseconds: 80), child: SafetyPlanCard()),
             ],
             if (activeVehicle == null) ...[
               const SizedBox(height: 12),
@@ -595,12 +618,15 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
             ],
             const SizedBox(height: 16),
-            CompanionLaunchGrid(
-              active: active,
-              vehicle: activeVehicle,
-              weekGross: weekGross,
-              weekMiles: weekMiles,
-              onOpenTab: widget.onOpenTab,
+            RevealIn(
+              delay: const Duration(milliseconds: 130),
+              child: CompanionLaunchGrid(
+                active: active,
+                vehicle: activeVehicle,
+                weekGross: weekGross,
+                weekMiles: weekMiles,
+                onOpenTab: widget.onOpenTab,
+              ),
             ),
             const SizedBox(height: 18),
             Row(
@@ -663,6 +689,8 @@ class RouteHeroCard extends StatelessWidget {
         children: [
           Row(
             children: [
+              AnimatedRoadBadge(active: running, warning: required),
+              const SizedBox(width: 9),
               Text(running ? 'LIVE SHIFT' : 'READY FOR TODAY', style: const TextStyle(color: AppPalette.gold, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
               const Spacer(),
               if (running)
@@ -704,6 +732,95 @@ class RouteHeroCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class RevealIn extends StatefulWidget {
+  const RevealIn({super.key, required this.child, this.delay = Duration.zero});
+  final Widget child;
+  final Duration delay;
+
+  @override
+  State<RevealIn> createState() => _RevealInState();
+}
+
+class _RevealInState extends State<RevealIn> {
+  bool visible = false;
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer(widget.delay, () {
+      if (mounted) setState(() => visible = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedOpacity(
+      opacity: visible ? 1 : 0,
+      duration: const Duration(milliseconds: 470),
+      curve: Curves.easeOutCubic,
+      child: AnimatedSlide(
+        offset: visible ? Offset.zero : const Offset(0, .07),
+        duration: const Duration(milliseconds: 470),
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class AnimatedRoadBadge extends StatefulWidget {
+  const AnimatedRoadBadge({super.key, required this.active, required this.warning});
+  final bool active;
+  final bool warning;
+
+  @override
+  State<AnimatedRoadBadge> createState() => _AnimatedRoadBadgeState();
+}
+
+class _AnimatedRoadBadgeState extends State<AnimatedRoadBadge> with SingleTickerProviderStateMixin {
+  late final AnimationController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = widget.warning ? AppPalette.coral : AppPalette.gold;
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, child) => Transform.scale(
+        scale: .96 + controller.value * (widget.active ? .12 : .06),
+        child: Container(
+          width: 31,
+          height: 31,
+          decoration: BoxDecoration(
+            color: color.withAlpha(38 + (controller.value * (widget.active ? 40 : 20)).round()),
+            shape: BoxShape.circle,
+          ),
+          child: child,
+        ),
+      ),
+      child: Icon(widget.warning ? Icons.coffee_rounded : Icons.route_rounded, color: color, size: 18),
     );
   }
 }
@@ -1057,16 +1174,42 @@ class _LiveRouteTrackerState extends State<LiveRouteTracker> {
   }
 }
 
-class PulseStatus extends StatelessWidget {
+class PulseStatus extends StatefulWidget {
   const PulseStatus({super.key, required this.label});
   final String label;
 
   @override
+  State<PulseStatus> createState() => _PulseStatusState();
+}
+
+class _PulseStatusState extends State<PulseStatus> with SingleTickerProviderStateMixin {
+  late final AnimationController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(color: AppPalette.mint, borderRadius: BorderRadius.circular(999)),
-      child: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 10, letterSpacing: .7)),
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, child) => Opacity(
+        opacity: .65 + controller.value * .35,
+        child: Transform.scale(scale: .98 + controller.value * .04, child: child),
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(color: AppPalette.mint, borderRadius: BorderRadius.circular(999)),
+        child: Text(widget.label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 10, letterSpacing: .7)),
+      ),
     );
   }
 }
@@ -1169,7 +1312,7 @@ class _ActiveShiftCardState extends State<ActiveShiftCard> {
       final shiftForBreak = Map<String, dynamic>.from(widget.shift);
       shiftForBreak.addAll(summary);
       final result = await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => BreakGuidePage(api: widget.api, shift: shiftForBreak, breakType: breakType, summary: summary)),
+        MaterialPageRoute(builder: (_) => ComfortStopPage(api: widget.api, shift: shiftForBreak, breakType: breakType, summary: summary)),
       );
       if (result != null) widget.onChanged();
     } catch (err) {
@@ -1229,13 +1372,18 @@ class _ActiveShiftCardState extends State<ActiveShiftCard> {
           Row(
             children: [
               Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: LinearProgressIndicator(
-                    minHeight: 9,
-                    value: (tripCount / 5).clamp(0, 1).toDouble(),
-                    backgroundColor: const Color(0xbfffffff),
-                    valueColor: AlwaysStoppedAnimation<Color>(breakRequired ? AppPalette.coral : AppPalette.mint),
+                child: TweenAnimationBuilder<double>(
+                  duration: const Duration(milliseconds: 650),
+                  curve: Curves.easeOutCubic,
+                  tween: Tween(begin: 0, end: (tripCount / 5).clamp(0, 1).toDouble()),
+                  builder: (_, value, __) => ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      minHeight: 9,
+                      value: value,
+                      backgroundColor: const Color(0xbfffffff),
+                      valueColor: AlwaysStoppedAnimation<Color>(breakRequired ? AppPalette.coral : AppPalette.mint),
+                    ),
                   ),
                 ),
               ),
@@ -1355,14 +1503,28 @@ class _ActiveBreakButtonState extends State<ActiveBreakButton> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Row(
+          children: [
+            const RecoveryBeacon(size: 62),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(remainingSeconds == 0 ? 'Reset complete' : '$minutes:$seconds', style: const TextStyle(color: AppPalette.navy, fontSize: 27, fontWeight: FontWeight.w900)),
+                Text(remainingSeconds == 0 ? 'Ready when you are' : 'comfort break remaining', style: const TextStyle(color: AppPalette.muted, fontSize: 12)),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: remainingSeconds == 0 ? widget.onEnd : null,
           icon: Icon(remainingSeconds == 0 ? Icons.timer_off_outlined : Icons.lock_clock_outlined),
-          label: Text(remainingSeconds == 0 ? 'End Active Break' : 'Break locked $minutes:$seconds'),
+          label: Text(remainingSeconds == 0 ? 'Return to shift' : 'Timer locked until reset ends'),
         ),
         const SizedBox(height: 8),
         Text(tips[tipIndex], style: const TextStyle(color: AppPalette.muted)),
-        if (manual) const Text('Manual override recovery: next break must be a confirmed 15 minute break zone stop.', style: TextStyle(color: AppPalette.coral)),
+        if (manual) const Text('This older recorded stop still needs a complete 15 minute comfort break before more deliveries.', style: TextStyle(color: AppPalette.coral)),
       ],
     );
   }
@@ -1763,6 +1925,433 @@ class _ShiftSummaryDialogState extends State<ShiftSummaryDialog> {
           }),
           child: const Text('Continue'),
         ),
+      ],
+    );
+  }
+}
+
+class BreaksPage extends StatefulWidget {
+  const BreaksPage({super.key, required this.api, required this.refreshTick, required this.onChanged});
+  final ApiClient api;
+  final int refreshTick;
+  final VoidCallback onChanged;
+
+  @override
+  State<BreaksPage> createState() => _BreaksPageState();
+}
+
+class _BreaksPageState extends State<BreaksPage> {
+  List<dynamic> shifts = [];
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void didUpdateWidget(covariant BreaksPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTick != widget.refreshTick) load();
+  }
+
+  Map<String, dynamic>? get activeShift {
+    for (final item in shifts) {
+      if (item['ended_at'] == null) return item as Map<String, dynamic>;
+    }
+    return null;
+  }
+
+  Future<void> load() async {
+    try {
+      shifts = await widget.api.request('GET', '/shifts') as List<dynamic>;
+      error = null;
+    } catch (err) {
+      error = err.toString().replaceFirst('Exception: ', '');
+    }
+    if (mounted) setState(() => loading = false);
+  }
+
+  Future<void> beginBreak(String type) async {
+    final shift = activeShift;
+    if (shift == null) return;
+    final summary = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => ShiftSummaryDialog(shift: shift),
+    );
+    if (summary == null) return;
+    try {
+      await widget.api.request('PATCH', '/shifts/${shift['id']}', body: summary);
+      if (!mounted) return;
+      final current = Map<String, dynamic>.from(shift)..addAll(summary);
+      final result = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => ComfortStopPage(api: widget.api, shift: current, breakType: type, summary: summary)),
+      );
+      if (result == true) {
+        await load();
+        widget.onChanged();
+      }
+    } catch (err) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err.toString().replaceFirst('Exception: ', ''))));
+    }
+  }
+
+  Future<void> endBreak(int id) async {
+    try {
+      await widget.api.request('PATCH', '/breaks/$id/end', body: {});
+      await load();
+      widget.onChanged();
+    } catch (err) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err.toString().replaceFirst('Exception: ', ''))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shift = activeShift;
+    final status = shift?['break_status'] as Map<String, dynamic>?;
+    final allowed = status?['break_allowed'] == true || status?['break_required'] == true;
+    final required = status?['break_required'] == true;
+    final activeBreak = shift == null
+        ? null
+        : (shift['breaks'] as List<dynamic>).cast<Map<String, dynamic>?>().firstWhere((item) => item?['ended_at'] == null, orElse: () => null);
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 22, 16, 108),
+          children: [
+            const Row(
+              children: [
+                LogoBadge(),
+                SizedBox(width: 11),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('RESET ROUTINE', style: TextStyle(color: AppPalette.muted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                    Text('Comfort Breaks', style: TextStyle(color: AppPalette.navy, fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -.6)),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 17),
+            const RevealIn(child: RecoveryHero()),
+            const SizedBox(height: 14),
+            RevealIn(
+              delay: const Duration(milliseconds: 90),
+              child: Container(
+                padding: const EdgeInsets.all(17),
+                decoration: BoxDecoration(color: required ? AppPalette.coralPale : AppPalette.paper, borderRadius: BorderRadius.circular(22), border: Border.all(color: AppPalette.line)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(required ? 'Break required now' : 'Your rest structure', style: const TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w800, fontSize: 18)),
+                    const SizedBox(height: 8),
+                    Text(
+                      required
+                          ? 'Do not record another delivery. Head to your closest safe comfort zone, park, then tap arrival to begin your 15 minute reset.'
+                          : 'After 80 minutes online or 5 completed deliveries, head to your closest safe comfort zone. You decide the safe place; GigOS times the reset once you arrive.',
+                      style: TextStyle(color: required ? AppPalette.coral : AppPalette.muted, height: 1.45),
+                    ),
+                    const SizedBox(height: 14),
+                    const ComfortSteps(),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            if (loading) const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator())),
+            if (!loading && shift == null)
+              const RoundedNotice(
+                icon: Icons.play_circle_outline_rounded,
+                title: 'Start a shift first',
+                body: 'Your comfort-break timer is available once a driving shift is running.',
+                color: AppPalette.mintPale,
+              ),
+            if (activeBreak != null)
+              RevealIn(
+                delay: const Duration(milliseconds: 150),
+                child: Container(
+                  padding: const EdgeInsets.all(17),
+                  decoration: BoxDecoration(color: AppPalette.mintPale, borderRadius: BorderRadius.circular(22)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Reset in progress', style: TextStyle(color: AppPalette.navy, fontSize: 18, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 10),
+                      ActiveBreakButton(breakItem: activeBreak, onEnd: () => endBreak(activeBreak['id'] as int)),
+                    ],
+                  ),
+                ),
+              )
+            else if (shift != null) ...[
+              RevealIn(
+                delay: const Duration(milliseconds: 150),
+                child: FilledButton.icon(
+                  onPressed: allowed ? () => beginBreak('rest') : null,
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), backgroundColor: required ? AppPalette.coral : AppPalette.navy),
+                  icon: const Icon(Icons.directions_car_rounded),
+                  label: Text(required ? 'Head to comfort zone now' : 'Begin comfort stop'),
+                ),
+              ),
+              const SizedBox(height: 9),
+              OutlinedButton.icon(onPressed: () => beginBreak('emergency'), icon: const Icon(Icons.warning_amber_rounded), label: const Text('I need an emergency stop')),
+              if (!allowed) const Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: Text('Scheduled rest opens after 80 minutes online or 5 deliveries. Emergency stops are always available.', style: TextStyle(color: AppPalette.muted, fontSize: 12, height: 1.35)),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class RecoveryHero extends StatelessWidget {
+  const RecoveryHero({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 21, horizontal: 18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(colors: [Color(0xff193452), AppPalette.navy]),
+      ),
+      child: const Row(
+        children: [
+          RecoveryBeacon(size: 82),
+          SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('BREATHE. PARK. RESET.', style: TextStyle(color: AppPalette.gold, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.3)),
+                SizedBox(height: 8),
+                Text('Your comfort zone is your call.', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 19, height: 1.2)),
+                SizedBox(height: 6),
+                Text('No map hunting. Just find a safe familiar stop.', style: TextStyle(color: Color(0xffcbd6e2), fontSize: 12, height: 1.35)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class RecoveryBeacon extends StatefulWidget {
+  const RecoveryBeacon({super.key, this.size = 118});
+  final double size;
+
+  @override
+  State<RecoveryBeacon> createState() => _RecoveryBeaconState();
+}
+
+class _RecoveryBeaconState extends State<RecoveryBeacon> with SingleTickerProviderStateMixin {
+  late final AnimationController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, __) => SizedBox(
+        width: widget.size,
+        height: widget.size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Transform.scale(
+              scale: .82 + controller.value * .18,
+              child: Container(decoration: BoxDecoration(color: const Color(0x1ff6c667), shape: BoxShape.circle)),
+            ),
+            Transform.scale(
+              scale: .77 + controller.value * .08,
+              child: Container(decoration: BoxDecoration(color: const Color(0x35f6c667), shape: BoxShape.circle)),
+            ),
+            Container(
+              width: widget.size * .54,
+              height: widget.size * .54,
+              decoration: const BoxDecoration(color: AppPalette.gold, shape: BoxShape.circle),
+              child: Icon(Icons.coffee_rounded, color: AppPalette.navy, size: widget.size * .27),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ComfortSteps extends StatelessWidget {
+  const ComfortSteps({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      children: [
+        Expanded(child: ComfortStep(number: '1', label: 'Find safe stop')),
+        SizedBox(width: 7),
+        Expanded(child: ComfortStep(number: '2', label: 'Park & arrive')),
+        SizedBox(width: 7),
+        Expanded(child: ComfortStep(number: '3', label: 'Reset 15 min')),
+      ],
+    );
+  }
+}
+
+class ComfortStep extends StatelessWidget {
+  const ComfortStep({super.key, required this.number, required this.label});
+  final String number;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+      decoration: BoxDecoration(color: AppPalette.cream, borderRadius: BorderRadius.circular(15)),
+      child: Column(
+        children: [
+          Text(number, style: const TextStyle(color: AppPalette.mint, fontSize: 18, fontWeight: FontWeight.w900)),
+          Text(label, textAlign: TextAlign.center, style: const TextStyle(color: AppPalette.muted, fontSize: 10, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+}
+
+class ComfortStopPage extends StatefulWidget {
+  const ComfortStopPage({super.key, required this.api, required this.shift, required this.breakType, required this.summary});
+  final ApiClient api;
+  final Map<String, dynamic> shift;
+  final String breakType;
+  final Map<String, dynamic> summary;
+
+  @override
+  State<ComfortStopPage> createState() => _ComfortStopPageState();
+}
+
+class _ComfortStopPageState extends State<ComfortStopPage> {
+  final comfortZones = const ['Fuel stop', 'Rest area', 'Coffee stop', 'Familiar safe parking'];
+  String selectedZone = 'Familiar safe parking';
+  bool saving = false;
+
+  Future<void> confirmArrival() async {
+    setState(() => saving = true);
+    try {
+      await widget.api.request('POST', '/shifts/${widget.shift['id']}/breaks/start', body: {
+        'break_type': widget.breakType,
+        'arrival_confirmed': true,
+        'location_name': selectedZone,
+        'notes': 'Driver confirmed they arrived and safely parked at their selected comfort zone.',
+        'tally_gross_earnings': widget.summary['gross_earnings'],
+        'tally_tips': widget.summary['tips'],
+        'tally_trips': widget.summary['trips'],
+        'tally_miles': widget.summary['miles'],
+        'tally_active_minutes': widget.summary['active_minutes'],
+        'tally_daily_minutes': widget.summary['daily_minutes'],
+      });
+      showPwaNotification('Reset started', 'Your 15 minute comfort break is running.');
+      if (!mounted) return;
+      await showDialog<void>(context: context, builder: (_) => const ResetStartedDialog());
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (err) {
+      if (mounted) {
+        setState(() => saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err.toString().replaceFirst('Exception: ', ''))));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Comfort stop')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(26),
+              gradient: const LinearGradient(colors: [Color(0xff193452), AppPalette.navy]),
+            ),
+            child: const Column(
+              children: [
+                RecoveryBeacon(),
+                SizedBox(height: 12),
+                Text('Head to your closest comfort zone', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, height: 1.18)),
+                SizedBox(height: 8),
+                Text('Choose any safe, legal, familiar place where you can park and step out of delivery mode for a moment.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xffcbd6e2), height: 1.4)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 15),
+          const ComfortSteps(),
+          const SizedBox(height: 18),
+          Text('What kind of stop did you choose?', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: comfortZones.map((zone) => ChoiceChip(
+              label: Text(zone),
+              selected: selectedZone == zone,
+              selectedColor: AppPalette.mintPale,
+              onSelected: (_) => setState(() => selectedZone = zone),
+            )).toList(),
+          ),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(color: const Color(0xfffff2d3), borderRadius: BorderRadius.circular(19)),
+            child: const Text('Only tap arrival after you are safely parked. GigOS will then lock in a 15 minute recovery timer before you continue.', style: TextStyle(color: AppPalette.navy, height: 1.4, fontWeight: FontWeight.w600)),
+          ),
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            onPressed: saving ? null : confirmArrival,
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(58), backgroundColor: AppPalette.mint),
+            icon: const Icon(Icons.check_circle_outline_rounded),
+            label: Text(saving ? 'Starting your reset...' : "I've arrived and safely parked"),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ResetStartedDialog extends StatelessWidget {
+  const ResetStartedDialog({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      content: const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RecoveryBeacon(size: 106),
+          SizedBox(height: 10),
+          Text('Reset started', style: TextStyle(color: AppPalette.navy, fontSize: 23, fontWeight: FontWeight.w800)),
+          SizedBox(height: 6),
+          Text('You are parked. Take 15 minutes for water, stretching, and a real pause.', textAlign: TextAlign.center, style: TextStyle(color: AppPalette.muted, height: 1.4)),
+        ],
+      ),
+      actions: [
+        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Return to timer')),
       ],
     );
   }

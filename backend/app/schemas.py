@@ -117,6 +117,7 @@ class BreakStart(BaseModel):
     started_at: datetime | None = None
     notes: str | None = None
     location_name: str | None = None
+    arrival_confirmed: bool = False
     latitude: Decimal | None = None
     longitude: Decimal | None = None
     target_latitude: Decimal | None = None

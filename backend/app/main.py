@@ -10,7 +10,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models import VehicleCatalog
 from app.models import User
-from app.routers import auth, locations, reports, shifts, vehicles
+from app.routers import auth, reports, shifts, vehicles
 from app.schemas import UserRead
 from app.security import get_current_user
 from app.vehicle_seed import catalog_key, catalog_rows
@@ -37,7 +37,6 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(shifts.router)
 app.include_router(reports.router)
-app.include_router(locations.router)
 app.include_router(vehicles.router)
 
 

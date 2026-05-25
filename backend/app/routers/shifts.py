@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.calculations import as_utc, break_status, metrics, total_minutes
 from app.database import get_db
-from app.geo import miles_between
 from app.models import Break, Shift, User, UserVehicle
 from app.schemas import BreakEnd, BreakRead, BreakStart, ShiftCreate, ShiftEnd, ShiftRead, ShiftStart, ShiftUpdate, TripComplete
 from app.security import get_current_user
@@ -15,12 +14,8 @@ from app.security import get_current_user
 router = APIRouter(tags=["shifts"])
 TRIP_COOLDOWN_SECONDS = 4 * 60
 TRIPS_BEFORE_MANDATED_BREAK = 5
-MANUAL_OVERRIDE_BREAK_MINUTES = Decimal("7.5")
 STANDARD_BREAK_MINUTES = Decimal("15.0")
-MANUAL_FOLLOWUP_MINUTES = 45
 MANUAL_FOLLOWUP_TRIPS = 3
-BREAK_ZONE_RADIUS_FEET = 400
-FEET_PER_MILE = 5280
 
 
 def now_utc() -> datetime:
@@ -75,16 +70,16 @@ def serialize_shift(shift: Shift) -> ShiftRead:
     status_payload["manual_followup_trips_remaining"] = max(MANUAL_FOLLOWUP_TRIPS - shift.manual_break_followup_trips, 0)
     if manual_due:
         status_payload["level"] = "required"
-        status_payload["message"] = "Manual override recovery break required: stop at the closest safe break zone before taking more orders."
+        status_payload["message"] = "Recovery break required: head to your closest safe comfort zone, park, and confirm arrival before taking more orders."
     elif shift.break_required:
         status_payload["level"] = "required"
-        status_payload["message"] = "Break required: 5 orders completed since your last break. Go to the closest safe 24-hour fuel stop."
+        status_payload["message"] = "Break required: 5 deliveries completed since your last stop. Head to your closest safe comfort zone and confirm once parked."
     elif shift.manual_break_followup_due_at is not None:
         due_at = as_utc(shift.manual_break_followup_due_at)
         remaining = max(int(((due_at or now) - now).total_seconds() // 60), 0)
         trips_left = max(MANUAL_FOLLOWUP_TRIPS - shift.manual_break_followup_trips, 0)
         status_payload["level"] = "manual recovery"
-        status_payload["message"] = f"Manual override recovery: take a real break in {remaining} minute(s) or after {trips_left} more delivery(s)."
+        status_payload["message"] = f"Recovery due soon: arrive at a safe comfort zone in {remaining} minute(s) or after {trips_left} more delivery(s)."
     return ShiftRead(
         id=shift.id,
         user_id=shift.user_id,
@@ -264,30 +259,13 @@ def start_break(shift_id: int, payload: BreakStart, db: Session = Depends(get_db
         raise HTTPException(status_code=409, detail="Lunch unlocks after 2 hours online or 20 completed orders in this carried session")
     if payload.break_type not in {"emergency", "lunch"} and minutes < 80 and not required_break:
         raise HTTPException(status_code=409, detail="Breaks unlock after 80 minutes online or once 5 completed orders require a break")
-    if manual_recovery_due and (payload.manual_override or payload.target_latitude is None or payload.target_longitude is None):
-        raise HTTPException(status_code=409, detail="Manual override recovery requires a confirmed 15 minute break at a break location")
+    if not payload.arrival_confirmed:
+        raise HTTPException(status_code=409, detail="Confirm that you have arrived and safely parked at your comfort zone to start the break timer")
+    if payload.manual_override:
+        raise HTTPException(status_code=409, detail="Manual overrides are no longer used. Confirm arrival at a safe comfort zone to begin your break")
     active_break = db.scalar(select(Break).where(Break.shift_id == shift_id, Break.ended_at.is_(None)))
     if active_break:
         raise HTTPException(status_code=409, detail="This shift already has an active break")
-    distance_feet = None
-    if payload.target_latitude is not None and payload.target_longitude is not None:
-        if payload.latitude is None or payload.longitude is None:
-            raise HTTPException(status_code=400, detail="Current location is required to confirm a break zone")
-        distance = miles_between(
-            float(payload.latitude),
-            float(payload.longitude),
-            float(payload.target_latitude),
-            float(payload.target_longitude),
-        )
-        distance_feet = int(distance * FEET_PER_MILE)
-        if distance_feet > BREAK_ZONE_RADIUS_FEET and not payload.manual_override:
-            raise HTTPException(status_code=409, detail="Arrive within 400 feet of the selected break zone to start the timer, or use the manual override if you are out of service area.")
-    if payload.manual_override and not payload.override_reason:
-        raise HTTPException(status_code=400, detail="Manual override reason is required")
-    if payload.manual_override:
-        if payload.break_type != "rest":
-            raise HTTPException(status_code=409, detail="Manual override is only available for rest breaks")
-        payload.notes = f"Manual override: {payload.override_reason}. {payload.notes or ''}".strip()
     if payload.tally_gross_earnings is not None:
         shift.gross_earnings = payload.tally_gross_earnings
     if payload.tally_tips is not None:
@@ -302,26 +280,22 @@ def start_break(shift_id: int, payload: BreakStart, db: Session = Depends(get_db
         shift.daily_minutes = payload.tally_daily_minutes
     break_item = Break(
         shift_id=shift_id,
-        started_at=now_utc() if payload.target_latitude is not None else payload.started_at or now_utc(),
+        started_at=now_utc(),
         break_type=payload.break_type,
         notes=payload.notes,
-        location_name=payload.location_name,
-        latitude=payload.latitude if payload.latitude is not None else payload.target_latitude,
-        longitude=payload.longitude if payload.longitude is not None else payload.target_longitude,
-        confirmed_at=now_utc() if payload.target_latitude is not None else None,
-        manual_override=payload.manual_override,
-        planned_minutes=MANUAL_OVERRIDE_BREAK_MINUTES if payload.manual_override else STANDARD_BREAK_MINUTES,
-        target_distance_feet=distance_feet,
+        location_name=payload.location_name or "Driver-confirmed comfort zone",
+        latitude=None,
+        longitude=None,
+        confirmed_at=now_utc(),
+        manual_override=False,
+        planned_minutes=STANDARD_BREAK_MINUTES,
+        target_distance_feet=None,
     )
     db.add(break_item)
     shift.break_required = False
     shift.trips_since_break = 0
-    if payload.manual_override:
-        shift.manual_break_followup_due_at = now_utc() + timedelta(minutes=MANUAL_FOLLOWUP_MINUTES)
-        shift.manual_break_followup_trips = 0
-    else:
-        shift.manual_break_followup_due_at = None
-        shift.manual_break_followup_trips = 0
+    shift.manual_break_followup_due_at = None
+    shift.manual_break_followup_trips = 0
     shift.updated_at = now_utc()
     db.commit()
     db.refresh(break_item)
