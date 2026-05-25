@@ -85,7 +85,7 @@ This repo is set up for the fastest iPhone path: install the Railway-hosted Flut
 4. Tap **Add to Home Screen**.
 5. Launch GigOS from the new home-screen icon.
 
-The frontend includes a web manifest, Apple mobile web app tags, theme color, and app icons. Location features require HTTPS, which Railway provides on deployed services.
+The frontend includes a web manifest, Apple mobile web app tags, theme color, and app icons. GPS route recording requires HTTPS, which Railway provides on deployed services.
 
 ## API Routes
 
@@ -145,6 +145,11 @@ Break safety plan:
 - Five completed deliveries since the previous break require a stop before another delivery can be counted.
 - The driver chooses their closest safe comfort zone and taps arrival only after safely parking; no break map or location coordinate is saved.
 - An 8 hour shift produces a fatigue warning. These configurable in-app safety rules are not a representation of every jurisdiction's labor or driving-rest requirements.
+
+Versioning:
+
+- The app footer displays its release and build number.
+- Every shipped UI or behavior update increments the build number in `frontend/pubspec.yaml`.
 
 ## Security Notes
 

@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8000');
+const appVersionLabel = 'v0.2.1 (Build 3)';
 const disclaimer =
     'GigOS is an independent driver companion for route, mileage, speed-summary, break, vehicle-cost, and earnings tracking. Not affiliated with Uber, DoorDash, Grubhub, Instacart, Amazon Flex, or any delivery platform.';
 
@@ -154,6 +155,22 @@ class LogoBadge extends StatelessWidget {
       child: const Center(
         child: Icon(Icons.route_rounded, color: AppPalette.gold, size: 24),
       ),
+      ),
+    );
+  }
+}
+
+class VersionFooter extends StatelessWidget {
+  const VersionFooter({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.only(top: 24, bottom: 4),
+      child: Text(
+        'GigOS $appVersionLabel',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: AppPalette.muted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .4),
       ),
     );
   }
@@ -341,6 +358,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 20),
                   const Text(disclaimer, style: TextStyle(color: AppPalette.muted, height: 1.4, fontSize: 12)),
+                  const VersionFooter(),
                 ],
               ),
             ),
@@ -646,6 +664,7 @@ class _DashboardPageState extends State<DashboardPage> {
             const SizedBox(height: 10),
             if (loading) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
             ...shifts.take(10).map((shift) => ShiftTile(api: widget.api, shift: shift as Map<String, dynamic>, onChanged: widget.onChanged)),
+            const VersionFooter(),
           ],
         ),
       ),
@@ -711,6 +730,8 @@ class RouteHeroCard extends StatelessWidget {
             running ? '${active!['metrics']['total_minutes']} min online - ${active!['trips']} completed deliveries' : 'Track your distance, costs and rest plan in one calm place.',
             style: const TextStyle(color: Color(0xffcbd6e2), height: 1.4),
           ),
+          const SizedBox(height: 16),
+          RouteMotionStrip(active: running, warning: required),
           const SizedBox(height: 17),
           Row(
             children: [
@@ -821,6 +842,87 @@ class _AnimatedRoadBadgeState extends State<AnimatedRoadBadge> with SingleTicker
         ),
       ),
       child: Icon(widget.warning ? Icons.coffee_rounded : Icons.route_rounded, color: color, size: 18),
+    );
+  }
+}
+
+class RouteMotionStrip extends StatefulWidget {
+  const RouteMotionStrip({super.key, required this.active, required this.warning});
+  final bool active;
+  final bool warning;
+
+  @override
+  State<RouteMotionStrip> createState() => _RouteMotionStripState();
+}
+
+class _RouteMotionStripState extends State<RouteMotionStrip> with SingleTickerProviderStateMixin {
+  late final AnimationController controller;
+
+  Duration get pace => Duration(milliseconds: widget.active ? 1800 : 3200);
+
+  @override
+  void initState() {
+    super.initState();
+    controller = AnimationController(vsync: this, duration: pace)..repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant RouteMotionStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active) {
+      controller.duration = pace;
+      controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final carColor = widget.warning ? AppPalette.coral : AppPalette.gold;
+    return LayoutBuilder(
+      builder: (context, constraints) => Container(
+        height: 44,
+        decoration: BoxDecoration(color: const Color(0x18ffffff), borderRadius: BorderRadius.circular(14)),
+        clipBehavior: Clip.antiAlias,
+        child: AnimatedBuilder(
+          animation: controller,
+          builder: (_, __) {
+            final travel = math.max(0.0, constraints.maxWidth - 62).toDouble();
+            final progress = widget.active ? controller.value : .08 + (controller.value * .24);
+            return Stack(
+              children: [
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  top: 27,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: List.generate(
+                      7,
+                      (_) => Container(width: 20, height: 2, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(9))),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 10 + (travel * progress),
+                  top: 7,
+                  child: Container(
+                    width: 40,
+                    height: 27,
+                    decoration: BoxDecoration(color: carColor, borderRadius: BorderRadius.circular(10)),
+                    child: Icon(widget.warning ? Icons.coffee_rounded : Icons.directions_car_rounded, color: AppPalette.navy, size: 18),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -2103,6 +2205,7 @@ class _BreaksPageState extends State<BreaksPage> {
                 child: Text('Scheduled rest opens after 80 minutes online or 5 deliveries. Emergency stops are always available.', style: TextStyle(color: AppPalette.muted, fontSize: 12, height: 1.35)),
               ),
             ],
+            const VersionFooter(),
           ],
         ),
       ),
@@ -2328,6 +2431,7 @@ class _ComfortStopPageState extends State<ComfortStopPage> {
             icon: const Icon(Icons.check_circle_outline_rounded),
             label: Text(saving ? 'Starting your reset...' : "I've arrived and safely parked"),
           ),
+          const VersionFooter(),
         ],
       ),
     );
@@ -2357,569 +2461,10 @@ class ResetStartedDialog extends StatelessWidget {
   }
 }
 
-class BreakGuidePage extends StatefulWidget {
-  const BreakGuidePage({super.key, required this.api, required this.shift, required this.breakType, required this.summary});
-  final ApiClient api;
-  final Map<String, dynamic> shift;
-  final String breakType;
-  final Map<String, dynamic> summary;
-
-  @override
-  State<BreakGuidePage> createState() => _BreakGuidePageState();
-}
-
-class _BreakGuidePageState extends State<BreakGuidePage> {
-  GeoPoint? location;
-  List<dynamic> zones = [];
-  List<dynamic> hotspots = [];
-  bool loading = true;
-  String? error;
-
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  Future<void> load() async {
-    setState(() {
-      loading = true;
-      error = null;
-    });
-    try {
-      location = await currentLocation();
-      final status = widget.shift['break_status'] as Map<String, dynamic>? ?? {};
-      final mandated = status['break_required'] == true || widget.shift['break_required'] == true;
-      final breakPath = mandated
-          ? '/locations/break-zones?lat=${location!.lat}&lon=${location!.lon}&mandated=true&include_fallback=false'
-          : '/locations/break-zones?lat=${location!.lat}&lon=${location!.lon}';
-      final breakData = await widget.api.request('GET', breakPath) as Map<String, dynamic>;
-      final activityData = await widget.api.request('GET', '/locations/activity?lat=${location!.lat}&lon=${location!.lon}') as Map<String, dynamic>;
-      zones = breakData['zones'] as List<dynamic>;
-      hotspots = activityData['hotspots'] as List<dynamic>;
-    } catch (err) {
-      error = err.toString().replaceFirst('Exception: ', '');
-    }
-    if (mounted) setState(() => loading = false);
-  }
-
-  Future<void> confirmBreak(Map<String, dynamic> zone) async {
-    try {
-      final here = await currentLocation();
-      await widget.api.request('POST', '/shifts/${widget.shift['id']}/breaks/start', body: breakPayload(
-        zone: zone,
-        here: here,
-        notes: 'Geo-confirmed break at ${zone['name']}',
-      ));
-      showPwaNotification('GigOS break started', 'The active break button is locked until the countdown is done.');
-      if (mounted) Navigator.of(context).pop(true);
-    } catch (err) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err.toString().replaceFirst('Exception: ', ''))));
-      }
-    }
-  }
-
-  Map<String, dynamic> breakPayload({Map<String, dynamic>? zone, GeoPoint? here, bool manual = false, String? reason, String? notes}) {
-    return {
-      'break_type': widget.breakType,
-      'location_name': zone?['name'] ?? 'Manual safe stop',
-      if (here != null) 'latitude': here.lat,
-      if (here != null) 'longitude': here.lon,
-      if (zone != null) 'target_latitude': zone['latitude'],
-      if (zone != null) 'target_longitude': zone['longitude'],
-      'manual_override': manual,
-      if (reason != null) 'override_reason': reason,
-      'notes': notes ?? '',
-      'tally_gross_earnings': widget.summary['gross_earnings'],
-      'tally_tips': widget.summary['tips'],
-      'tally_trips': widget.summary['trips'],
-      'tally_miles': widget.summary['miles'],
-      'tally_active_minutes': widget.summary['active_minutes'],
-      'tally_daily_minutes': widget.summary['daily_minutes'],
-    };
-  }
-
-  Future<void> manualOverride() async {
-    final proceed = await showDialog<bool>(
-      context: context,
-      builder: (_) => const ManualBreakOverrideDialog(),
-    );
-    if (proceed != true) return;
-    try {
-      GeoPoint? here;
-      try {
-        here = await currentLocation();
-      } catch (_) {}
-      final zone = zones.isNotEmpty ? zones.first as Map<String, dynamic> : null;
-      await widget.api.request('POST', '/shifts/${widget.shift['id']}/breaks/start', body: breakPayload(
-        zone: zone,
-        here: here,
-        manual: true,
-        reason: 'Driver reports designated break zone is unreachable or out of service area',
-        notes: 'Manual override break. Driver acknowledged parking, traffic, and service-area warning.',
-      ));
-      showPwaNotification('Manual break started', 'This is a 7.5 minute break. A confirmed 15 minute break will be required next.');
-      if (mounted) Navigator.of(context).pop(true);
-    } catch (err) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err.toString().replaceFirst('Exception: ', ''))));
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final required = widget.shift['break_required'] == true || widget.shift['break_status']?['break_required'] == true;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Choose a recovery stop')),
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(17),
-                  decoration: BoxDecoration(color: required ? AppPalette.coralPale : const Color(0xfffff2d3), borderRadius: BorderRadius.circular(22)),
-                  child: Row(
-                    children: [
-                      RoundedIcon(icon: Icons.coffee_rounded, background: required ? AppPalette.coral : AppPalette.gold, foreground: required ? Colors.white : AppPalette.navy),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          required ? 'A 15 minute stop is required before recording another delivery.' : 'Choose a safe place to pause and let the reset timer run.',
-                          style: const TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w700, height: 1.4),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                ],
-                const SizedBox(height: 13),
-                if (location != null) DataMap(origin: location!, zones: zones, hotspots: hotspots),
-                const SizedBox(height: 16),
-                Text('Safe stops nearby', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 10),
-                ...zones.map((zone) => ZoneTile(zone: zone as Map<String, dynamic>, onConfirm: () => confirmBreak(zone))),
-                if (zones.isEmpty) const Text('No 24-hour fuel stops were found nearby. Pull over safely and refresh near a commercial road.', style: TextStyle(color: AppPalette.muted)),
-                if (widget.breakType == 'rest') ...[
-                  const SizedBox(height: 14),
-                  OutlinedButton.icon(
-                    onPressed: manualOverride,
-                    icon: const Icon(Icons.warning_amber_rounded),
-                    label: const Text('Manual break override'),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                Text('Nearby activity areas', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 10),
-                ...hotspots.map((hotspot) => HotspotTile(hotspot: hotspot as Map<String, dynamic>)),
-              ],
-            ),
-    );
-  }
-}
-
-class ManualBreakOverrideDialog extends StatefulWidget {
-  const ManualBreakOverrideDialog({super.key});
-
-  @override
-  State<ManualBreakOverrideDialog> createState() => _ManualBreakOverrideDialogState();
-}
-
-class _ManualBreakOverrideDialogState extends State<ManualBreakOverrideDialog> with SingleTickerProviderStateMixin {
-  late final AnimationController controller;
-
-  @override
-  void initState() {
-    super.initState();
-    controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 650))..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Manual override warning'),
-      content: FadeTransition(
-        opacity: Tween<double>(begin: 0.45, end: 1).animate(controller),
-        child: const Text(
-          'Only use manual override when the break zone is unreachable or you are out of service area. Abide by all traffic and parking signs. This creates a 7.5 minute break and requires another break within 45 minutes or after 3 deliveries.',
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('I understand')),
-      ],
-    );
-  }
-}
-
-class BreakCountdownDialog extends StatefulWidget {
-  const BreakCountdownDialog({super.key, required this.breakItem});
-  final Map<String, dynamic> breakItem;
-
-  @override
-  State<BreakCountdownDialog> createState() => _BreakCountdownDialogState();
-}
-
-class _BreakCountdownDialogState extends State<BreakCountdownDialog> with SingleTickerProviderStateMixin {
-  late final AnimationController controller;
-  Timer? ticker;
-  late int remainingSeconds;
-  int tipIndex = 0;
-  final tips = const [
-    'Use the bathroom before the next route.',
-    'Grab water or coffee if it is safe to park.',
-    'Call your family or send a quick check-in.',
-    'Stretch your legs and reset your focus.',
-    'Check parking signs before stepping away.',
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    final plannedMinutes = parse(widget.breakItem['planned_minutes']);
-    remainingSeconds = ((plannedMinutes > 0 ? plannedMinutes : 15) * 60).round();
-    controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
-    ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() {
-        remainingSeconds = (remainingSeconds - 1).clamp(0, 24 * 60 * 60).toInt();
-        if (remainingSeconds % 18 == 0) tipIndex = (tipIndex + 1) % tips.length;
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    ticker?.cancel();
-    controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final manual = widget.breakItem['manual_override'] == true;
-    final minutes = (remainingSeconds ~/ 60).toString().padLeft(2, '0');
-    final seconds = (remainingSeconds % 60).toString().padLeft(2, '0');
-    return AlertDialog(
-      title: Text(manual ? 'Manual Recovery Break' : 'Break Timer'),
-      content: SizedBox(
-        width: 360,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedBuilder(
-              animation: controller,
-              builder: (_, __) => CustomPaint(
-                painter: BreakClockPainter(progress: controller.value, color: Theme.of(context).colorScheme.primary),
-                child: SizedBox(
-                  width: 180,
-                  height: 180,
-                  child: Center(
-                    child: Text('$minutes:$seconds', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900)),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 350),
-              child: Text(tips[tipIndex], key: ValueKey(tipIndex), textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
-            ),
-            if (manual) ...[
-              const SizedBox(height: 12),
-              const Text('Follow-up break required within 45 minutes or after 3 deliveries.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xfffdb022))),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        FilledButton(
-          onPressed: remainingSeconds == 0 ? () => Navigator.of(context).pop() : null,
-          child: const Text('Break complete'),
-        ),
-      ],
-    );
-  }
-}
-
-class BreakClockPainter extends CustomPainter {
-  BreakClockPainter({required this.progress, required this.color});
-  final double progress;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final radius = size.shortestSide / 2 - 10;
-    final bg = Paint()
-      ..color = const Color(0xff26323b)
-      ..strokeWidth = 12
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    final fg = Paint()
-      ..color = color
-      ..strokeWidth = 12
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawCircle(center, radius, bg);
-    canvas.drawArc(Rect.fromCircle(center: center, radius: radius), -1.57, progress * 6.28, false, fg);
-    final road = Paint()
-      ..color = Colors.white24
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < 4; i++) {
-      final y = center.dy + 28 + i * 14 - progress * 14;
-      canvas.drawLine(Offset(center.dx - 28, y), Offset(center.dx + 28, y), road);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant BreakClockPainter oldDelegate) => oldDelegate.progress != progress || oldDelegate.color != color;
-}
-
-class ZonesPage extends StatefulWidget {
-  const ZonesPage({super.key, required this.api});
-  final ApiClient api;
-
-  @override
-  State<ZonesPage> createState() => _ZonesPageState();
-}
-
-class _ZonesPageState extends State<ZonesPage> {
-  GeoPoint? location;
-  List<dynamic> zones = [];
-  List<dynamic> hotspots = [];
-  bool loading = false;
-  String? error;
-
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  Future<void> load() async {
-    setState(() {
-      loading = true;
-      error = null;
-    });
-    try {
-      location = await currentLocation();
-      final breakData = await widget.api.request('GET', '/locations/break-zones?lat=${location!.lat}&lon=${location!.lon}') as Map<String, dynamic>;
-      final activityData = await widget.api.request('GET', '/locations/activity?lat=${location!.lat}&lon=${location!.lon}') as Map<String, dynamic>;
-      zones = breakData['zones'] as List<dynamic>;
-      hotspots = activityData['hotspots'] as List<dynamic>;
-    } catch (err) {
-      error = err.toString().replaceFirst('Exception: ', '');
-    }
-    if (mounted) setState(() => loading = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 22, 16, 108),
-        children: [
-          const Row(
-            children: [
-              LogoBadge(),
-              SizedBox(width: 11),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('RECOVERY STOPS', style: TextStyle(color: AppPalette.muted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-                  Text('Breaks & Places', style: TextStyle(color: AppPalette.navy, fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -.6)),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(color: const Color(0xfffff2d3), borderRadius: BorderRadius.circular(24)),
-            child: const Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                RoundedIcon(icon: Icons.self_improvement_rounded, background: AppPalette.gold, foreground: AppPalette.navy),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text('Safe pauses keep the route steady. Your plan uses a 15 minute recovery stop after 5 completed deliveries or once a break is due.', style: TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w600, height: 1.4)),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: loading ? null : load,
-            icon: const Icon(Icons.my_location_rounded),
-            label: Text(loading ? 'Finding safe stops...' : 'Find nearby safe stops'),
-          ),
-          const SizedBox(height: 12),
-          const Text('Nearby activity uses public map locations only. It is not Uber, DoorDash, or delivery-platform order data.', style: TextStyle(color: AppPalette.muted, height: 1.35, fontSize: 12)),
-          const SizedBox(height: 16),
-          if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          if (location != null) DataMap(origin: location!, zones: zones, hotspots: hotspots),
-          const SizedBox(height: 16),
-          Text('24-hour safe stops', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 10),
-          ...zones.map((zone) => ZoneTile(zone: zone as Map<String, dynamic>, onConfirm: null)),
-          const SizedBox(height: 16),
-          Text('Nearby activity', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 10),
-          ...hotspots.map((hotspot) => HotspotTile(hotspot: hotspot as Map<String, dynamic>)),
-        ],
-        ),
-      ),
-    );
-  }
-}
-
-class DataMap extends StatelessWidget {
-  const DataMap({super.key, required this.origin, required this.zones, required this.hotspots});
-  final GeoPoint origin;
-  final List<dynamic> zones;
-  final List<dynamic> hotspots;
-
-  @override
-  Widget build(BuildContext context) {
-    return AspectRatio(
-      aspectRatio: 1.25,
-      child: Card(
-        color: AppPalette.paper,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return Stack(
-              clipBehavior: Clip.hardEdge,
-              children: [
-                Positioned.fill(child: CustomPaint(painter: MapGridPainter())),
-                const Center(child: Icon(Icons.navigation_rounded, color: AppPalette.navy, size: 30)),
-                ...hotspots.take(10).map((item) => _mapDot(
-                      constraints: constraints,
-                      item: item as Map<String, dynamic>,
-                      color: const Color(0x99f6c667),
-                      size: (18 + parse(item['score']).clamp(0, 16)).toDouble(),
-                    )),
-                ...zones.take(8).map((item) => _mapDot(
-                      constraints: constraints,
-                      item: item as Map<String, dynamic>,
-                      color: AppPalette.mint,
-                      size: 14,
-                    )),
-                const Positioned(left: 12, bottom: 12, child: Text('Public-place map', style: TextStyle(color: AppPalette.muted, fontWeight: FontWeight.w600))),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _mapDot({
-    required BoxConstraints constraints,
-    required Map<String, dynamic> item,
-    required Color color,
-    required double size,
-  }) {
-    final width = constraints.maxWidth;
-    final height = constraints.maxHeight;
-    final latDelta = (parse(item['latitude']) - origin.lat).clamp(-0.025, 0.025).toDouble();
-    final lonDelta = (parse(item['longitude']) - origin.lon).clamp(-0.025, 0.025).toDouble();
-    final x = 0.5 + lonDelta / 0.05;
-    final y = 0.5 - latDelta / 0.05;
-    return Positioned(
-      left: (x * width - size / 2).clamp(6.0, width - size - 6).toDouble(),
-      top: (y * height - size / 2).clamp(6.0, height - size - 6).toDouble(),
-      child: Tooltip(
-        message: item['name']?.toString() ?? item['label']?.toString() ?? 'Map point',
-        child: Container(width: size, height: size, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-      ),
-    );
-  }
-}
-
-class MapGridPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppPalette.line
-      ..strokeWidth = 1;
-    for (var i = 1; i < 5; i++) {
-      canvas.drawLine(Offset(size.width * i / 5, 0), Offset(size.width * i / 5, size.height), paint);
-      canvas.drawLine(Offset(0, size.height * i / 5), Offset(size.width, size.height * i / 5), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class ZoneTile extends StatelessWidget {
-  const ZoneTile({super.key, required this.zone, required this.onConfirm});
-  final Map<String, dynamic> zone;
-  final VoidCallback? onConfirm;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ListTile(
-        leading: RoundedIcon(icon: zone['open_24_7'] == true ? Icons.local_gas_station_rounded : Icons.place_outlined, background: AppPalette.mintPale, foreground: AppPalette.mint),
-        title: Text(zone['name']?.toString() ?? 'Break location'),
-        subtitle: Text('${zone['distance_miles']} mi - ${zone['kind']} ${zone['open_24_7'] == true ? '- 24/7' : ''}'),
-        trailing: onConfirm == null ? IconButton(
-          tooltip: 'Open map',
-          icon: const Icon(Icons.open_in_new),
-          onPressed: () => html.window.open('https://www.openstreetmap.org/?mlat=${zone['latitude']}&mlon=${zone['longitude']}#map=17/${zone['latitude']}/${zone['longitude']}', '_blank'),
-        ) : FilledButton(onPressed: onConfirm, child: const Text("I'm here")),
-      ),
-    );
-  }
-}
-
-class HotspotTile extends StatelessWidget {
-  const HotspotTile({super.key, required this.hotspot});
-  final Map<String, dynamic> hotspot;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ListTile(
-        leading: const RoundedIcon(icon: Icons.storefront_outlined, background: Color(0xfffff2d3), foreground: Color(0xffc68724)),
-        title: Text(hotspot['label']?.toString() ?? 'Activity cluster'),
-        subtitle: Text('${hotspot['distance_miles']} mi - density score ${hotspot['score']}'),
-      ),
-    );
-  }
-}
-
 class GeoPoint {
   GeoPoint(this.lat, this.lon);
   final double lat;
   final double lon;
-}
-
-Future<GeoPoint> currentLocation() async {
-  final position = await html.window.navigator.geolocation.getCurrentPosition(enableHighAccuracy: true);
-  final latitude = position.coords?.latitude;
-  final longitude = position.coords?.longitude;
-  if (latitude == null || longitude == null) {
-    throw Exception('Location unavailable');
-  }
-  return GeoPoint(latitude.toDouble(), longitude.toDouble());
 }
 
 class WeeklyPage extends StatefulWidget {
@@ -3027,6 +2572,7 @@ class _WeeklyPageState extends State<WeeklyPage> {
                   icon: const Icon(Icons.download_outlined),
                   label: const Text('Export CSV'),
                 ),
+                const VersionFooter(),
               ],
             ),
       ),
@@ -3125,6 +2671,7 @@ class SettingsPage extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           OutlinedButton.icon(onPressed: onLogout, icon: const Icon(Icons.logout_rounded), label: const Text('Sign out')),
+          const VersionFooter(),
         ],
         ),
       ),

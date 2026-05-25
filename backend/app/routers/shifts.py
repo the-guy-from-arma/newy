@@ -261,8 +261,6 @@ def start_break(shift_id: int, payload: BreakStart, db: Session = Depends(get_db
         raise HTTPException(status_code=409, detail="Breaks unlock after 80 minutes online or once 5 completed orders require a break")
     if not payload.arrival_confirmed:
         raise HTTPException(status_code=409, detail="Confirm that you have arrived and safely parked at your comfort zone to start the break timer")
-    if payload.manual_override:
-        raise HTTPException(status_code=409, detail="Manual overrides are no longer used. Confirm arrival at a safe comfort zone to begin your break")
     active_break = db.scalar(select(Break).where(Break.shift_id == shift_id, Break.ended_at.is_(None)))
     if active_break:
         raise HTTPException(status_code=409, detail="This shift already has an active break")

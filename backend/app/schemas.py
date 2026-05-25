@@ -118,12 +118,6 @@ class BreakStart(BaseModel):
     notes: str | None = None
     location_name: str | None = None
     arrival_confirmed: bool = False
-    latitude: Decimal | None = None
-    longitude: Decimal | None = None
-    target_latitude: Decimal | None = None
-    target_longitude: Decimal | None = None
-    manual_override: bool = False
-    override_reason: str | None = None
     tally_gross_earnings: Decimal | None = Field(default=None, ge=0)
     tally_tips: Decimal | None = Field(default=None, ge=0)
     tally_trips: int | None = Field(default=None, ge=0)
