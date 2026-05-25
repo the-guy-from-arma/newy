@@ -44,6 +44,10 @@ def weekly_report(db: Session = Depends(get_db), current_user: User = Depends(ge
     online_minutes = sum(total_minutes(shift.started_at, shift.ended_at, datetime.now(timezone.utc)) for shift in shifts)
     gross = sum((shift.gross_earnings for shift in shifts), Decimal("0.00"))
     miles = sum((shift.miles for shift in shifts), Decimal("0.00"))
+    tracked_miles = sum((shift.tracked_miles for shift in shifts), Decimal("0.00"))
+    average_speed_distance = sum((shift.average_speed_mph * shift.tracked_miles for shift in shifts), Decimal("0.00"))
+    average_speed_mph = money(average_speed_distance / tracked_miles) if tracked_miles else Decimal("0.00")
+    max_speed_mph = max((shift.max_speed_mph for shift in shifts), default=Decimal("0.00"))
     gas = sum((shift.gas_cost for shift in shifts), Decimal("0.00"))
     gas_used = sum(((shift.miles / shift.vehicle.mpg_combined) for shift in shifts if shift.vehicle and shift.vehicle.mpg_combined and shift.miles), Decimal("0.00"))
     other = sum((shift.other_expenses for shift in shifts), Decimal("0.00"))
@@ -66,6 +70,9 @@ def weekly_report(db: Session = Depends(get_db), current_user: User = Depends(ge
         tips=money(sum((shift.tips for shift in shifts), Decimal("0.00"))),
         trips=sum(shift.trips for shift in shifts),
         miles=money(miles),
+        tracked_miles=money(tracked_miles),
+        average_speed_mph=average_speed_mph,
+        max_speed_mph=money(max_speed_mph),
         gas_cost=money(gas),
         gas_used_gallons=money(gas_used),
         other_expenses=money(other),
@@ -96,6 +103,9 @@ def export_csv(db: Session = Depends(get_db), current_user: User = Depends(get_c
             "tips",
             "trips",
             "miles",
+            "gps_tracked_miles",
+            "average_speed_mph",
+            "max_speed_mph",
             "gas_cost",
             "gas_used_gallons",
             "other_expenses",
@@ -131,6 +141,9 @@ def export_csv(db: Session = Depends(get_db), current_user: User = Depends(get_c
                 shift.tips,
                 shift.trips,
                 shift.miles,
+                shift.tracked_miles,
+                shift.average_speed_mph,
+                shift.max_speed_mph,
                 shift.gas_cost,
                 money((shift.miles / shift.vehicle.mpg_combined) if shift.vehicle and shift.vehicle.mpg_combined and shift.miles else Decimal("0.00")),
                 shift.other_expenses,

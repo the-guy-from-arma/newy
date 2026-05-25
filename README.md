@@ -1,8 +1,8 @@
 # GigOS
 
-GigOS is a production-ready MVP for independent gig-worker shift tracking. It does not connect to Uber, DoorDash, Grubhub, Instacart, Amazon Flex, or any third-party gig platform API.
+GigOS is an independent driver companion for gig-work routes. Its route-board UI is designed to run beside delivery platforms, organizing shift distance, speed summaries, vehicle costs, recovery breaks, and earnings. It does not connect to Uber, DoorDash, Grubhub, Instacart, Amazon Flex, or any third-party gig platform API.
 
-> GigOS is an independent shift, mileage, break, and earnings tracker for gig workers. Not affiliated with Uber, DoorDash, Grubhub, Instacart, Amazon Flex, or any delivery platform.
+> GigOS is an independent driver companion for route, mileage, speed-summary, break, vehicle-cost, and earnings tracking. Not affiliated with Uber, DoorDash, Grubhub, Instacart, Amazon Flex, or any delivery platform.
 
 ## Stack
 
@@ -139,6 +139,20 @@ Vehicle profile:
 - Drivers can add a catalog vehicle and set fuel price per gallon.
 - Only one vehicle can be active per user.
 - New shifts attach the active vehicle and can estimate gas cost from `miles / mpg_combined * fuel_price_per_gallon` when manual gas cost is not entered.
+
+Route recorder:
+
+- During an active shift, the driver can start GPS summary tracking to record traveled mileage, average MPH, and maximum MPH.
+- GigOS stores route totals only; it does not store a breadcrumb trail of raw GPS positions.
+- Recorded miles feed fuel estimates and the `$0.15` per-mile vehicle wear reserve.
+- The current Flutter Web/PWA version records reliably only while the GigOS screen remains active. Reliable tracking in the background while Uber, DoorDash, or another app is foregrounded requires a native iOS/Android Flutter release with background-location permissions and the required platform disclosures.
+
+Break safety plan:
+
+- GigOS prompts for a 15 minute recovery stop after 80 minutes online.
+- Five completed deliveries since the previous break require a stop before another delivery can be counted.
+- A manual override is limited to 7.5 minutes and requires a confirmed 15 minute follow-up within 45 minutes or after three more deliveries.
+- An 8 hour shift produces a fatigue warning. These configurable in-app safety rules are not a representation of every jurisdiction's labor or driving-rest requirements.
 
 ## Security Notes
 

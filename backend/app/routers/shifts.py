@@ -101,6 +101,9 @@ def serialize_shift(shift: Shift) -> ShiftRead:
         manual_break_followup_due_at=shift.manual_break_followup_due_at,
         manual_break_followup_trips=shift.manual_break_followup_trips,
         miles=shift.miles,
+        tracked_miles=shift.tracked_miles,
+        average_speed_mph=shift.average_speed_mph,
+        max_speed_mph=shift.max_speed_mph,
         gas_cost=shift.gas_cost,
         other_expenses=shift.other_expenses,
         active_minutes=shift.active_minutes,
@@ -154,7 +157,7 @@ def end_shift(shift_id: int, payload: ShiftEnd, db: Session = Depends(get_db), c
         if field == "platform" and value is not None:
             value = value.value
         setattr(shift, field, value)
-    apply_vehicle_gas_estimate(db, shift)
+    apply_vehicle_gas_estimate(db, shift, force="miles" in updates and "gas_cost" not in updates)
     if shift.ended_at is None:
         shift.ended_at = now_utc()
     shift.updated_at = now_utc()
@@ -171,7 +174,7 @@ def update_shift(shift_id: int, payload: ShiftUpdate, db: Session = Depends(get_
         if field == "platform" and value is not None:
             value = value.value
         setattr(shift, field, value)
-    apply_vehicle_gas_estimate(db, shift)
+    apply_vehicle_gas_estimate(db, shift, force="miles" in updates and "gas_cost" not in updates)
     shift.updated_at = now_utc()
     db.commit()
     db.refresh(shift)
@@ -329,8 +332,8 @@ def active_vehicle_id(db: Session, user_id: int) -> int | None:
     return db.scalar(select(UserVehicle.id).where(UserVehicle.user_id == user_id, UserVehicle.is_active.is_(True)))
 
 
-def apply_vehicle_gas_estimate(db: Session, shift: Shift) -> None:
-    if shift.gas_cost and shift.gas_cost > 0:
+def apply_vehicle_gas_estimate(db: Session, shift: Shift, *, force: bool = False) -> None:
+    if not force and shift.gas_cost and shift.gas_cost > 0:
         return
     vehicle = db.get(UserVehicle, shift.vehicle_id) if shift.vehicle_id else None
     if vehicle is None or not shift.miles:

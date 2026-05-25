@@ -92,6 +92,9 @@ class ShiftUpdate(BaseModel):
     tips: Decimal | None = Field(default=None, ge=0)
     trips: int | None = Field(default=None, ge=0)
     miles: Decimal | None = Field(default=None, ge=0)
+    tracked_miles: Decimal | None = Field(default=None, ge=0)
+    average_speed_mph: Decimal | None = Field(default=None, ge=0, le=150)
+    max_speed_mph: Decimal | None = Field(default=None, ge=0, le=150)
     gas_cost: Decimal | None = Field(default=None, ge=0)
     other_expenses: Decimal | None = Field(default=None, ge=0)
     active_minutes: int | None = Field(default=None, ge=0)
@@ -195,6 +198,9 @@ class ShiftRead(BaseModel):
     manual_break_followup_due_at: datetime | None = None
     manual_break_followup_trips: int = 0
     miles: Decimal
+    tracked_miles: Decimal = Decimal("0.00")
+    average_speed_mph: Decimal = Decimal("0.00")
+    max_speed_mph: Decimal = Decimal("0.00")
     gas_cost: Decimal
     other_expenses: Decimal
     active_minutes: int
@@ -222,6 +228,9 @@ class WeeklyReport(BaseModel):
     tips: Decimal
     trips: int
     miles: Decimal
+    tracked_miles: Decimal
+    average_speed_mph: Decimal
+    max_speed_mph: Decimal
     gas_cost: Decimal
     gas_used_gallons: Decimal
     other_expenses: Decimal

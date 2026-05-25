@@ -16,7 +16,7 @@ from app.security import get_current_user
 from app.vehicle_seed import catalog_key, catalog_rows
 
 DISCLAIMER = (
-    "GigOS is an independent shift, mileage, break, and earnings tracker for gig workers. "
+    "GigOS is an independent driver companion for route, mileage, speed-summary, break, vehicle-cost, and earnings tracking. "
     "Not affiliated with Uber, DoorDash, Grubhub, Instacart, Amazon Flex, or any delivery platform."
 )
 

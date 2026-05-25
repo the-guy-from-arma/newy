@@ -3,9 +3,9 @@
   "short_name": "GigOS",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#101418",
-  "theme_color": "#101418",
-  "description": "Independent gig-worker shift, mileage, break, and earnings tracker.",
+  "background_color": "#f6f2ea",
+  "theme_color": "#14263d",
+  "description": "Independent driver companion for routes, mileage, breaks, vehicle wear, and earnings.",
   "orientation": "portrait-primary",
   "icons": [
     {
@@ -32,4 +32,3 @@
     }
   ]
 }
-

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:async';
+import 'dart:math' as math;
 // ignore: avoid_web_libraries_in_flutter
 import 'dart:html' as html;
 
@@ -10,7 +11,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8000');
 const disclaimer =
-    'GigOS is an independent shift, mileage, break, and earnings tracker for gig workers. Not affiliated with Uber, DoorDash, Grubhub, Instacart, Amazon Flex, or any delivery platform.';
+    'GigOS is an independent driver companion for route, mileage, speed-summary, break, vehicle-cost, and earnings tracking. Not affiliated with Uber, DoorDash, Grubhub, Instacart, Amazon Flex, or any delivery platform.';
+
+class AppPalette {
+  static const navy = Color(0xff14263d);
+  static const cream = Color(0xfff6f2ea);
+  static const paper = Color(0xfffffdf8);
+  static const gold = Color(0xfff6c667);
+  static const mint = Color(0xff59a58c);
+  static const mintPale = Color(0xffe5f3ee);
+  static const coral = Color(0xffd56552);
+  static const coralPale = Color(0xfffde8e2);
+  static const bluePale = Color(0xffe5eeff);
+  static const purplePale = Color(0xffeee8f7);
+  static const muted = Color(0xff657184);
+  static const line = Color(0xffe7dfd2);
+}
 
 void main() {
   runApp(const GigOSApp());
@@ -22,9 +38,9 @@ class GigOSApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xff32d583),
-      brightness: Brightness.dark,
-      surface: const Color(0xff151a1f),
+      seedColor: AppPalette.mint,
+      brightness: Brightness.light,
+      surface: AppPalette.paper,
     );
     return MaterialApp(
       title: 'GigOS',
@@ -32,17 +48,52 @@ class GigOSApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: scheme,
-        scaffoldBackgroundColor: const Color(0xff101418),
-        cardTheme: const CardThemeData(
-          color: Color(0xff171d23),
+        fontFamily: 'Segoe UI',
+        scaffoldBackgroundColor: AppPalette.cream,
+        textTheme: const TextTheme(
+          headlineMedium: TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w800, letterSpacing: -1),
+          titleLarge: TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w800, letterSpacing: -.3),
+          titleMedium: TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w700),
+          bodyMedium: TextStyle(color: AppPalette.navy),
+        ),
+        cardTheme: CardThemeData(
+          color: AppPalette.paper,
           elevation: 0,
+          shadowColor: const Color(0x1a14263d),
           margin: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(8))),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: const BorderSide(color: AppPalette.line),
+          ),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xff1d252c),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+          fillColor: AppPalette.paper,
+          labelStyle: const TextStyle(color: AppPalette.muted),
+          prefixIconColor: AppPalette.mint,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppPalette.line)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppPalette.line)),
+        ),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: AppPalette.cream,
+          foregroundColor: AppPalette.navy,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppPalette.navy,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppPalette.navy,
+            side: const BorderSide(color: AppPalette.line),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
         ),
       ),
       home: const AppRoot(),
@@ -86,18 +137,23 @@ class ApiClient {
 }
 
 class LogoBadge extends StatelessWidget {
-  const LogoBadge({super.key});
+  const LogoBadge({super.key, this.size = 44});
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Container(
       decoration: BoxDecoration(
-        color: const Color(0xff32d583),
-        borderRadius: BorderRadius.circular(8),
-        boxShadow: const [BoxShadow(color: Color(0x5532d583), blurRadius: 12)],
+        color: AppPalette.navy,
+        borderRadius: BorderRadius.circular(size * .30),
+        boxShadow: const [BoxShadow(color: Color(0x2614263d), blurRadius: 14, offset: Offset(0, 5))],
       ),
       child: const Center(
-        child: Text('G', style: TextStyle(color: Color(0xff101418), fontWeight: FontWeight.w900, fontSize: 20)),
+        child: Icon(Icons.route_rounded, color: AppPalette.gold, size: 24),
+      ),
       ),
     );
   }
@@ -218,16 +274,54 @@ class _AuthScreenState extends State<AuthScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 430),
+              constraints: const BoxConstraints(maxWidth: 460),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('GigOS', style: TextStyle(fontSize: 44, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 8),
-                  Text('Independent shift intelligence for gig work.', style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 28),
+                  const Row(
+                    children: [
+                      LogoBadge(size: 50),
+                      SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('GigOS', style: TextStyle(color: AppPalette.navy, fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -1)),
+                          Text('DRIVER COMPANION', style: TextStyle(color: AppPalette.muted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  Container(
+                    padding: const EdgeInsets.all(22),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(26),
+                      gradient: const LinearGradient(colors: [Color(0xff193452), AppPalette.navy], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                    ),
+                    child: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('YOUR ROUTE BOARD', style: TextStyle(color: AppPalette.gold, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+                        SizedBox(height: 8),
+                        Text('Make every shift easier to follow.', style: TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w800, height: 1.12, letterSpacing: -.7)),
+                        SizedBox(height: 10),
+                        Text('Track mileage, vehicle cost and recovery breaks alongside your delivery apps.', style: TextStyle(color: Color(0xffcbd6e2), height: 1.45)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Row(
+                    children: [
+                      Expanded(child: WelcomeFeature(icon: Icons.route_outlined, label: 'Miles')),
+                      SizedBox(width: 8),
+                      Expanded(child: WelcomeFeature(icon: Icons.coffee_outlined, label: 'Breaks')),
+                      SizedBox(width: 8),
+                      Expanded(child: WelcomeFeature(icon: Icons.directions_car_outlined, label: 'Wear')),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
                   TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
                   const SizedBox(height: 12),
                   TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Password')),
@@ -238,20 +332,41 @@ class _AuthScreenState extends State<AuthScreen> {
                   const SizedBox(height: 18),
                   FilledButton(
                     onPressed: busy ? null : submit,
-                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-                    child: Text(busy ? 'Working...' : register ? 'Create Account' : 'Login'),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), backgroundColor: AppPalette.navy),
+                    child: Text(busy ? 'Working...' : register ? 'Create Account' : 'Open My Route Board'),
                   ),
                   TextButton(
                     onPressed: () => setState(() => register = !register),
-                    child: Text(register ? 'Have an account? Login' : 'Need an account? Register'),
+                    child: Text(register ? 'Already have an account? Sign in' : 'New driver? Create an account'),
                   ),
                   const SizedBox(height: 20),
-                  const Text(disclaimer, style: TextStyle(color: Color(0xff98a2b3), height: 1.35)),
+                  const Text(disclaimer, style: TextStyle(color: AppPalette.muted, height: 1.4, fontSize: 12)),
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class WelcomeFeature extends StatelessWidget {
+  const WelcomeFeature({super.key, required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(color: AppPalette.paper, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppPalette.line)),
+      child: Column(
+        children: [
+          Icon(icon, color: AppPalette.mint),
+          const SizedBox(height: 5),
+          Text(label, style: const TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w700, fontSize: 12)),
+        ],
       ),
     );
   }
@@ -276,34 +391,50 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      DashboardPage(api: widget.api, refreshTick: refreshTick, onChanged: refresh),
+      DashboardPage(api: widget.api, refreshTick: refreshTick, onChanged: refresh, onOpenTab: (value) => setState(() => index = value)),
       ZonesPage(api: widget.api),
       WeeklyPage(api: widget.api, refreshTick: refreshTick),
       SettingsPage(user: widget.user, api: widget.api, onLogout: widget.onLogout),
-      const PrivacyPage(),
     ];
     return Scaffold(
+      extendBody: true,
       body: pages[index],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (value) => setState(() => index = value),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Zones'),
-          NavigationDestination(icon: Icon(Icons.query_stats), label: 'Reports'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Settings'),
-          NavigationDestination(icon: Icon(Icons.privacy_tip_outlined), label: 'Privacy'),
-        ],
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+        child: Container(
+          decoration: BoxDecoration(
+            color: const Color(0xf5fffdf8),
+            borderRadius: BorderRadius.circular(25),
+            border: Border.all(color: AppPalette.line),
+            boxShadow: const [BoxShadow(color: Color(0x2614263d), blurRadius: 28, offset: Offset(0, 12))],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: NavigationBar(
+            height: 70,
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            indicatorColor: AppPalette.mintPale,
+            selectedIndex: index,
+            onDestinationSelected: (value) => setState(() => index = value),
+            destinations: const [
+              NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded, color: AppPalette.mint), label: 'Home'),
+              NavigationDestination(icon: Icon(Icons.coffee_outlined), selectedIcon: Icon(Icons.coffee_rounded, color: AppPalette.mint), label: 'Breaks'),
+              NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart_rounded, color: AppPalette.mint), label: 'Week'),
+              NavigationDestination(icon: Icon(Icons.directions_car_outlined), selectedIcon: Icon(Icons.directions_car_rounded, color: AppPalette.mint), label: 'Garage'),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key, required this.api, required this.refreshTick, required this.onChanged});
+  const DashboardPage({super.key, required this.api, required this.refreshTick, required this.onChanged, required this.onOpenTab});
   final ApiClient api;
   final int refreshTick;
   final VoidCallback onChanged;
+  final ValueChanged<int> onOpenTab;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -405,41 +536,55 @@ class _DashboardPageState extends State<DashboardPage> {
     final grossToday = sumField(today, 'gross_earnings');
     final weekGross = sumField(shifts, 'gross_earnings');
     final weekMiles = sumField(shifts, 'miles');
+    final todayWear = today.fold<double>(0, (sum, shift) => sum + parse(shift['metrics']['maintenance_reserve']));
 
     return Scaffold(
-      appBar: AppBar(
-        leading: const Padding(padding: EdgeInsets.all(8), child: LogoBadge()),
-        title: const Text('GigOS'),
-        actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))],
-      ),
-      body: RefreshIndicator(
+      body: SafeArea(
+        child: RefreshIndicator(
         onRefresh: load,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 106),
           children: [
-            if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 280),
-              child: FilledButton.icon(
-                key: ValueKey(active == null ? 'off' : 'on'),
-                onPressed: shiftBusy ? null : active == null ? startShift : () => endShift(active),
-                icon: Icon(active == null ? Icons.play_arrow : Icons.stop),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(64),
-                  backgroundColor: active == null ? const Color(0xff32d583) : const Color(0xfff97066),
-                  foregroundColor: const Color(0xff101418),
+            Row(
+              children: [
+                const LogoBadge(),
+                const SizedBox(width: 11),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Home Screen', style: TextStyle(color: AppPalette.muted, fontSize: 11, fontWeight: FontWeight.w700)),
+                      Text('My Route Board', style: TextStyle(color: AppPalette.navy, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -.6)),
+                    ],
+                  ),
                 ),
-                label: Text(shiftBusy ? 'Starting...' : active == null ? 'Start Shift' : 'Clock Out', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-              ),
+                IconButton.filledTonal(onPressed: load, tooltip: 'Refresh shift', icon: const Icon(Icons.refresh_rounded)),
+              ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
+            if (error != null) ...[
+              Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              const SizedBox(height: 10),
+            ],
+            RouteHeroCard(
+              active: active,
+              grossToday: grossToday,
+              weekMiles: weekMiles,
+              todayWear: todayWear,
+              busy: shiftBusy,
+              onShiftAction: shiftBusy ? null : active == null ? startShift : () => endShift(active),
+            ),
             if (active != null) ...[
-              DrivingOSPanel(shift: active, vehicle: activeVehicle),
+              const SizedBox(height: 12),
+              LiveRouteTracker(api: widget.api, shift: active, onChanged: widget.onChanged),
               const SizedBox(height: 12),
               ActiveShiftCard(api: widget.api, shift: active, vehicle: activeVehicle, onChanged: widget.onChanged),
+            ] else ...[
+              const SizedBox(height: 12),
+              const SafetyPlanCard(),
             ],
             if (activeVehicle == null) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               SetupPromptCard(
                 onTap: () async {
                   final vehicle = await Navigator.of(context).push<Map<String, dynamic>>(
@@ -450,31 +595,495 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
             ],
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                MetricCard(label: 'Today', value: money(grossToday), icon: Icons.today),
-                MetricCard(label: 'This Week', value: money(weekGross), icon: Icons.calendar_month),
-                MetricCard(label: 'Net Hourly', value: active == null ? '\$0.00' : money(active['metrics']['net_hourly']), icon: Icons.payments_outlined),
-                MetricCard(label: 'Miles', value: weekMiles.toStringAsFixed(1), icon: Icons.route_outlined),
-                MetricCard(label: 'Break Status', value: active == null ? 'Ready' : active['break_status']['level'], icon: Icons.coffee_outlined),
-              ],
+            CompanionLaunchGrid(
+              active: active,
+              vehicle: activeVehicle,
+              weekGross: weekGross,
+              weekMiles: weekMiles,
+              onOpenTab: widget.onOpenTab,
             ),
             const SizedBox(height: 18),
-            Text('Recent Shifts', style: Theme.of(context).textTheme.titleLarge),
+            Row(
+              children: [
+                Text('Recent routes', style: Theme.of(context).textTheme.titleLarge),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: () async {
+                    final result = await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ShiftFormPage(api: widget.api)));
+                    if (result != null) widget.onChanged();
+                  },
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Log trip'),
+                ),
+              ],
+            ),
             const SizedBox(height: 10),
             if (loading) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
             ...shifts.take(10).map((shift) => ShiftTile(api: widget.api, shift: shift as Map<String, dynamic>, onChanged: widget.onChanged)),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          final result = await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ShiftFormPage(api: widget.api)));
-          if (result != null) widget.onChanged();
+      ),
+    );
+  }
+}
+
+class RouteHeroCard extends StatelessWidget {
+  const RouteHeroCard({
+    super.key,
+    required this.active,
+    required this.grossToday,
+    required this.weekMiles,
+    required this.todayWear,
+    required this.busy,
+    required this.onShiftAction,
+  });
+
+  final Map<String, dynamic>? active;
+  final double grossToday;
+  final double weekMiles;
+  final double todayWear;
+  final bool busy;
+  final VoidCallback? onShiftAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final running = active != null;
+    final status = active?['break_status'] as Map<String, dynamic>?;
+    final required = status?['break_required'] == true;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(27),
+        gradient: const LinearGradient(colors: [Color(0xff193452), AppPalette.navy], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        boxShadow: const [BoxShadow(color: Color(0x2214263d), blurRadius: 24, offset: Offset(0, 10))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(running ? 'LIVE SHIFT' : 'READY FOR TODAY', style: const TextStyle(color: AppPalette.gold, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+              const Spacer(),
+              if (running)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(color: required ? AppPalette.coral : AppPalette.mint, borderRadius: BorderRadius.circular(999)),
+                  child: Text(required ? 'BREAK NOW' : 'TRACKING READY', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            running ? '${active!['platform']} route in progress' : 'Let the shift feel lighter.',
+            style: const TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w800, height: 1.15, letterSpacing: -.6),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            running ? '${active!['metrics']['total_minutes']} min online - ${active!['trips']} completed deliveries' : 'Track your distance, costs and rest plan in one calm place.',
+            style: const TextStyle(color: Color(0xffcbd6e2), height: 1.4),
+          ),
+          const SizedBox(height: 17),
+          Row(
+            children: [
+              HeroValue(label: 'Today', value: money(grossToday)),
+              HeroValue(label: 'Week miles', value: weekMiles.toStringAsFixed(1)),
+              HeroValue(label: 'Wear saved', value: money(todayWear)),
+            ],
+          ),
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            onPressed: onShiftAction,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+              backgroundColor: running ? const Color(0xffffebe8) : AppPalette.gold,
+              foregroundColor: running ? AppPalette.coral : AppPalette.navy,
+            ),
+            icon: Icon(running ? Icons.stop_rounded : Icons.play_arrow_rounded),
+            label: Text(busy ? 'Starting...' : running ? 'Finish shift and tally' : 'Start driving shift'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class HeroValue extends StatelessWidget {
+  const HeroValue({super.key, required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        margin: const EdgeInsets.only(right: 7),
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+        decoration: BoxDecoration(color: const Color(0x14ffffff), borderRadius: BorderRadius.circular(15)),
+        child: Column(
+          children: [
+            Text(value, style: const TextStyle(color: AppPalette.gold, fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 3),
+            Text(label, style: const TextStyle(color: Color(0xffbdc7d3), fontSize: 11), textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SafetyPlanCard extends StatelessWidget {
+  const SafetyPlanCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: const Color(0xfffff2d3), borderRadius: BorderRadius.circular(22)),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          RoundedIcon(icon: Icons.coffee_outlined, background: AppPalette.gold, foreground: AppPalette.navy),
+          SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Your break plan', style: TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w800, fontSize: 16)),
+                SizedBox(height: 4),
+                Text('A 15 minute recovery stop unlocks after 80 minutes and is required after 5 completed deliveries. Fatigue warning at 8 hours.', style: TextStyle(color: AppPalette.muted, height: 1.4, fontSize: 12)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class CompanionLaunchGrid extends StatelessWidget {
+  const CompanionLaunchGrid({super.key, required this.active, required this.vehicle, required this.weekGross, required this.weekMiles, required this.onOpenTab});
+  final Map<String, dynamic>? active;
+  final Map<String, dynamic>? vehicle;
+  final double weekGross;
+  final double weekMiles;
+  final ValueChanged<int> onOpenTab;
+
+  @override
+  Widget build(BuildContext context) {
+    final breakText = active == null ? 'View safety plan' : '${active!['break_status']['level']} status';
+    final vehicleText = vehicle == null ? 'Set up your car' : '${vehicle!['mpg_combined']} MPG estimate';
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      childAspectRatio: 1.55,
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      children: [
+        CompanionTile(label: 'Breaks', detail: breakText, icon: Icons.coffee_rounded, background: AppPalette.mintPale, accent: AppPalette.mint, onTap: () => onOpenTab(1)),
+        CompanionTile(label: 'This Week', detail: '${money(weekGross)} - ${weekMiles.toStringAsFixed(0)} mi', icon: Icons.bar_chart_rounded, background: const Color(0xfffff2d3), accent: AppPalette.gold, onTap: () => onOpenTab(2)),
+        CompanionTile(label: 'Vehicle', detail: vehicleText, icon: Icons.directions_car_rounded, background: AppPalette.bluePale, accent: const Color(0xff8eb6ef), onTap: () => onOpenTab(3)),
+        CompanionTile(label: 'Costs', detail: 'Fuel and wear', icon: Icons.receipt_long_rounded, background: AppPalette.purplePale, accent: const Color(0xff9276bc), onTap: () => onOpenTab(2)),
+      ],
+    );
+  }
+}
+
+class CompanionTile extends StatelessWidget {
+  const CompanionTile({super.key, required this.label, required this.detail, required this.icon, required this.background, required this.accent, required this.onTap});
+  final String label;
+  final String detail;
+  final IconData icon;
+  final Color background;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(21),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(21),
+        child: Padding(
+          padding: const EdgeInsets.all(11),
+          child: Row(
+            children: [
+              RoundedIcon(icon: icon, background: accent, foreground: Colors.white),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: const TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w800, fontSize: 14)),
+                    Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppPalette.muted, fontSize: 10.5)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class RoundedIcon extends StatelessWidget {
+  const RoundedIcon({super.key, required this.icon, required this.background, required this.foreground});
+  final IconData icon;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 43,
+      height: 43,
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(14)),
+      child: Icon(icon, color: foreground, size: 23),
+    );
+  }
+}
+
+class LiveRouteTracker extends StatefulWidget {
+  const LiveRouteTracker({super.key, required this.api, required this.shift, required this.onChanged});
+  final ApiClient api;
+  final Map<String, dynamic> shift;
+  final VoidCallback onChanged;
+
+  @override
+  State<LiveRouteTracker> createState() => _LiveRouteTrackerState();
+}
+
+class _LiveRouteTrackerState extends State<LiveRouteTracker> {
+  StreamSubscription<html.Geoposition>? subscription;
+  Timer? saveDelay;
+  GeoPoint? lastPoint;
+  DateTime? lastSampleAt;
+  bool starting = false;
+  bool saving = false;
+  String? message;
+  late double totalMiles;
+  late double trackedMiles;
+  late double averageMph;
+  late double maxMph;
+  double currentMph = 0;
+  int speedSamples = 0;
+
+  bool get tracking => subscription != null;
+
+  @override
+  void initState() {
+    super.initState();
+    syncFromShift();
+  }
+
+  @override
+  void didUpdateWidget(covariant LiveRouteTracker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.shift['id'] != widget.shift['id']) {
+      stopTracking(save: false);
+      syncFromShift();
+    } else if (!tracking) {
+      syncFromShift();
+    }
+  }
+
+  void syncFromShift() {
+    totalMiles = parse(widget.shift['miles']);
+    trackedMiles = parse(widget.shift['tracked_miles']);
+    averageMph = parse(widget.shift['average_speed_mph']);
+    maxMph = parse(widget.shift['max_speed_mph']);
+    speedSamples = averageMph > 0 ? 1 : 0;
+  }
+
+  @override
+  void dispose() {
+    saveDelay?.cancel();
+    subscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> startTracking() async {
+    setState(() {
+      starting = true;
+      message = null;
+    });
+    try {
+      final initial = await html.window.navigator.geolocation.getCurrentPosition(enableHighAccuracy: true);
+      capturePosition(initial, recordDistance: false);
+      subscription = html.window.navigator.geolocation.watchPosition(enableHighAccuracy: true).listen(
+        capturePosition,
+        onError: (_) {
+          if (mounted) setState(() => message = 'GPS signal paused. Check location permission and keep GigOS visible.');
         },
-        child: const Icon(Icons.add),
+      );
+      if (mounted) {
+        setState(() {
+          starting = false;
+          message = 'Live GPS is recording summary mileage while GigOS is open.';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          starting = false;
+          message = 'Location permission is needed to record route distance.';
+        });
+      }
+    }
+  }
+
+  Future<void> stopTracking({bool save = true}) async {
+    await subscription?.cancel();
+    subscription = null;
+    lastPoint = null;
+    lastSampleAt = null;
+    saveDelay?.cancel();
+    if (save) await saveSummary();
+    if (mounted) setState(() => message = 'GPS stopped. Your saved route summary stays with this shift.');
+  }
+
+  void capturePosition(html.Geoposition position, {bool recordDistance = true}) {
+    if (!mounted) return;
+    final coords = position.coords;
+    final latitude = coords?.latitude;
+    final longitude = coords?.longitude;
+    if (latitude == null || longitude == null) return;
+    final point = GeoPoint(latitude.toDouble(), longitude.toDouble());
+    final now = DateTime.now();
+    final accuracy = coords?.accuracy?.toDouble() ?? 999;
+    if (recordDistance && lastPoint != null && lastSampleAt != null && accuracy <= 100) {
+      final seconds = now.difference(lastSampleAt!).inMilliseconds / 1000;
+      final movedMiles = milesBetween(lastPoint!, point);
+      final providedSpeed = coords?.speed;
+      final calculatedMph = providedSpeed != null && providedSpeed >= 0
+          ? providedSpeed.toDouble() * 2.236936
+          : seconds > 0 ? movedMiles / (seconds / 3600) : 0.0;
+      if (calculatedMph < 3) {
+        if (currentMph != 0 && mounted) setState(() => currentMph = 0);
+      } else if (seconds > 0 && movedMiles > .001 && movedMiles < 2 && calculatedMph <= 110) {
+        setState(() {
+          totalMiles += movedMiles;
+          trackedMiles += movedMiles;
+          currentMph = calculatedMph;
+          averageMph = ((averageMph * speedSamples) + calculatedMph) / (speedSamples + 1);
+          speedSamples += 1;
+          maxMph = math.max(maxMph, calculatedMph);
+        });
+        saveDelay?.cancel();
+        saveDelay = Timer(const Duration(seconds: 10), saveSummary);
+      }
+    }
+    lastPoint = point;
+    lastSampleAt = now;
+  }
+
+  Future<void> saveSummary() async {
+    if (saving) return;
+    saving = true;
+    try {
+      await widget.api.request('PATCH', '/shifts/${widget.shift['id']}', body: {
+        'miles': rounded(totalMiles),
+        'tracked_miles': rounded(trackedMiles),
+        'average_speed_mph': rounded(averageMph),
+        'max_speed_mph': rounded(maxMph),
+      });
+      if (mounted) widget.onChanged();
+    } catch (_) {
+      if (mounted) setState(() => message = 'Route summary will retry when GPS records another point.');
+    } finally {
+      saving = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final estimatedWear = totalMiles * .15;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: AppPalette.bluePale, borderRadius: BorderRadius.circular(23)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const RoundedIcon(icon: Icons.near_me_rounded, background: Color(0xff8eb6ef), foreground: AppPalette.navy),
+              const SizedBox(width: 11),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Route recorder', style: TextStyle(color: AppPalette.navy, fontSize: 17, fontWeight: FontWeight.w800)),
+                    Text('Mileage and speed summary', style: TextStyle(color: AppPalette.muted, fontSize: 12)),
+                  ],
+                ),
+              ),
+              if (tracking) const PulseStatus(label: 'LIVE'),
+            ],
+          ),
+          const SizedBox(height: 15),
+          Row(
+            children: [
+              TrackerValue(label: 'GPS miles', value: trackedMiles.toStringAsFixed(1)),
+              TrackerValue(label: 'Now MPH', value: currentMph.toStringAsFixed(0)),
+              TrackerValue(label: 'Avg MPH', value: averageMph.toStringAsFixed(0)),
+              TrackerValue(label: 'Wear', value: money(estimatedWear)),
+            ],
+          ),
+          const SizedBox(height: 13),
+          if (message != null) ...[
+            Text(message!, style: const TextStyle(color: AppPalette.muted, fontSize: 12, height: 1.35)),
+            const SizedBox(height: 10),
+          ],
+          FilledButton.icon(
+            onPressed: starting ? null : tracking ? () => stopTracking() : startTracking,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              backgroundColor: tracking ? AppPalette.paper : AppPalette.navy,
+              foregroundColor: tracking ? AppPalette.navy : Colors.white,
+            ),
+            icon: Icon(tracking ? Icons.pause_rounded : Icons.gps_fixed_rounded),
+            label: Text(starting ? 'Connecting to GPS...' : tracking ? 'Stop and save GPS' : 'Start GPS while app is open'),
+          ),
+          const SizedBox(height: 9),
+          const Text('Current web version records while this screen remains active. True background collection alongside delivery apps requires the native mobile build.', style: TextStyle(color: AppPalette.muted, fontSize: 11, height: 1.35)),
+        ],
+      ),
+    );
+  }
+}
+
+class PulseStatus extends StatelessWidget {
+  const PulseStatus({super.key, required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(color: AppPalette.mint, borderRadius: BorderRadius.circular(999)),
+      child: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 10, letterSpacing: .7)),
+    );
+  }
+}
+
+class TrackerValue extends StatelessWidget {
+  const TrackerValue({super.key, required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(value, style: const TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w800, fontSize: 17)),
+          Text(label, textAlign: TextAlign.center, style: const TextStyle(color: AppPalette.muted, fontSize: 10)),
+        ],
       ),
     );
   }
@@ -586,44 +1195,93 @@ class _ActiveShiftCardState extends State<ActiveShiftCard> {
     final breaks = widget.shift['breaks'] as List<dynamic>;
     final activeBreak = breaks.cast<Map<String, dynamic>?>().firstWhere((item) => item?['ended_at'] == null, orElse: () => null);
     final vehicle = widget.vehicle;
-    final vehicleName = vehicle == null ? 'Vehicle ready' : '${vehicle['year']} ${vehicle['make']} ${vehicle['model']}';
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Active Shift', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text('${widget.shift['platform']} - ${widget.shift['metrics']['total_minutes']} minutes online'),
-            Text(vehicleName, style: const TextStyle(color: Color(0xff98a2b3))),
-            const SizedBox(height: 10),
-            Text(widget.shift['break_status']['message'], style: const TextStyle(color: Color(0xfffdb022))),
-            const SizedBox(height: 12),
+    final tripCount = (widget.shift['trips_since_break'] as num?)?.toInt() ?? 0;
+    final vehicleName = vehicle == null ? 'No vehicle selected' : '${vehicle['year']} ${vehicle['make']} ${vehicle['model']}';
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: breakRequired ? AppPalette.coralPale : AppPalette.mintPale,
+        borderRadius: BorderRadius.circular(23),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              RoundedIcon(
+                icon: breakRequired ? Icons.priority_high_rounded : Icons.check_rounded,
+                background: breakRequired ? AppPalette.coral : AppPalette.mint,
+                foreground: Colors.white,
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(breakRequired ? 'Recovery stop required' : 'Delivery counter', style: const TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w800, fontSize: 17)),
+                    Text(vehicleName, style: const TextStyle(color: AppPalette.muted, fontSize: 12)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    minHeight: 9,
+                    value: (tripCount / 5).clamp(0, 1).toDouble(),
+                    backgroundColor: const Color(0xbfffffff),
+                    valueColor: AlwaysStoppedAnimation<Color>(breakRequired ? AppPalette.coral : AppPalette.mint),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 11),
+              Text('$tripCount / 5 trips', style: const TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w800)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(widget.shift['break_status']['message'], style: TextStyle(color: breakRequired ? AppPalette.coral : AppPalette.muted, height: 1.35, fontSize: 12)),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: breakRequired ? null : () => completeTrip(context, multiOrder: false),
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Trip complete'),
+              ),
+              OutlinedButton.icon(
+                onPressed: breakRequired ? null : () => completeTrip(context, multiOrder: true),
+                icon: const Icon(Icons.playlist_add_rounded),
+                label: const Text('Stacked order'),
+              ),
+              OutlinedButton.icon(onPressed: () => requestPwaNotifications(context), icon: const Icon(Icons.notifications_outlined), label: const Text('Alerts')),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (activeBreak == null)
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                FilledButton.icon(onPressed: () => completeTrip(context, multiOrder: false), icon: const Icon(Icons.add), label: Text('Trip ${widget.shift['trips_since_break']}/5')),
-                OutlinedButton.icon(onPressed: () => completeTrip(context, multiOrder: true), icon: const Icon(Icons.playlist_add), label: const Text('Multi-order')),
-                OutlinedButton.icon(onPressed: () => requestPwaNotifications(context), icon: const Icon(Icons.notifications_active_outlined), label: const Text('Enable alerts')),
+                FilledButton.icon(
+                  onPressed: breakAllowed ? () => startBreak(context, 'rest') : null,
+                  style: FilledButton.styleFrom(backgroundColor: breakRequired ? AppPalette.coral : AppPalette.navy),
+                  icon: const Icon(Icons.coffee_outlined),
+                  label: Text(breakRequired ? 'Take required break' : 'Start break'),
+                ),
+                OutlinedButton.icon(onPressed: lunchAllowed ? () => startBreak(context, 'lunch') : null, icon: const Icon(Icons.lunch_dining_outlined), label: const Text('Lunch')),
+                OutlinedButton.icon(onPressed: () => startBreak(context, 'emergency'), icon: const Icon(Icons.emergency_outlined), label: const Text('Emergency')),
               ],
-            ),
-            const SizedBox(height: 12),
-            if (activeBreak == null)
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton.icon(onPressed: breakAllowed ? () => startBreak(context, 'rest') : null, icon: const Icon(Icons.free_breakfast_outlined), label: Text(breakRequired ? 'Required Break' : 'Start Break')),
-                  OutlinedButton.icon(onPressed: lunchAllowed ? () => startBreak(context, 'lunch') : null, icon: const Icon(Icons.lunch_dining), label: const Text('Lunch')),
-                  OutlinedButton.icon(onPressed: () => startBreak(context, 'emergency'), icon: const Icon(Icons.emergency_outlined), label: const Text('Emergency')),
-                ],
-              )
-            else
-              ActiveBreakButton(breakItem: activeBreak, onEnd: () => endBreak(context, activeBreak['id'] as int)),
-          ],
-        ),
+            )
+          else
+            ActiveBreakButton(breakItem: activeBreak, onEnd: () => endBreak(context, activeBreak['id'] as int)),
+        ],
       ),
     );
   }
@@ -703,8 +1361,8 @@ class _ActiveBreakButtonState extends State<ActiveBreakButton> {
           label: Text(remainingSeconds == 0 ? 'End Active Break' : 'Break locked $minutes:$seconds'),
         ),
         const SizedBox(height: 8),
-        Text(tips[tipIndex], style: const TextStyle(color: Color(0xff98a2b3))),
-        if (manual) const Text('Manual override recovery: next break must be a confirmed 15 minute break zone stop.', style: TextStyle(color: Color(0xfffdb022))),
+        Text(tips[tipIndex], style: const TextStyle(color: AppPalette.muted)),
+        if (manual) const Text('Manual override recovery: next break must be a confirmed 15 minute break zone stop.', style: TextStyle(color: AppPalette.coral)),
       ],
     );
   }
@@ -964,12 +1622,21 @@ class _ShiftFormPageState extends State<ShiftFormPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.endMode ? 'End Shift' : widget.shift == null ? 'Add Shift' : 'Edit Shift')),
+      appBar: AppBar(title: Text(widget.endMode ? 'Finish route' : widget.shift == null ? 'Log a route' : 'Edit route')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
           if (widget.endMode && widget.shift != null) FinalTallyCard(shift: widget.shift!),
           if (widget.endMode) const SizedBox(height: 12),
+          if (widget.shift != null && parse(widget.shift!['tracked_miles']) > 0) ...[
+            RoundedNotice(
+              icon: Icons.gps_fixed_outlined,
+              title: '${parse(widget.shift!['tracked_miles']).toStringAsFixed(1)} GPS miles recorded',
+              body: 'Average ${parse(widget.shift!['average_speed_mph']).toStringAsFixed(0)} MPH - high ${parse(widget.shift!['max_speed_mph']).toStringAsFixed(0)} MPH. You can correct total miles below before saving.',
+              color: AppPalette.bluePale,
+            ),
+            const SizedBox(height: 12),
+          ],
           DropdownButtonFormField<String>(
             value: platform,
             items: platforms.map((item) => DropdownMenuItem(value: item, child: Text(item))).toList(),
@@ -979,10 +1646,10 @@ class _ShiftFormPageState extends State<ShiftFormPage> {
           Field(controller: gross, label: 'Gross earnings', icon: Icons.attach_money),
           Field(controller: tips, label: 'Tips', icon: Icons.volunteer_activism_outlined),
           Field(controller: trips, label: 'Trips completed', icon: Icons.local_shipping_outlined),
-          Field(controller: miles, label: 'Miles driven', icon: Icons.route_outlined),
+          Field(controller: miles, label: 'Total miles driven', icon: Icons.route_outlined),
           Field(controller: other, label: 'Other expenses', icon: Icons.receipt_long_outlined),
           const SizedBox(height: 14),
-          Text('Time from app screen', style: Theme.of(context).textTheme.titleMedium),
+          Text('Delivery app totals', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           DurationEntry(label: 'Online / Dash time', hours: onlineHours, minutes: onlineMinutes),
           DurationEntry(label: 'Active / Delivery time', hours: activeHours, minutes: activeMinutes),
@@ -990,7 +1657,7 @@ class _ShiftFormPageState extends State<ShiftFormPage> {
           const SizedBox(height: 12),
           TextField(controller: notes, maxLines: 3, decoration: const InputDecoration(labelText: 'Notes')),
           const SizedBox(height: 18),
-          FilledButton(onPressed: busy ? null : save, style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)), child: Text(busy ? 'Saving...' : 'Save')),
+          FilledButton(onPressed: busy ? null : save, style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)), child: Text(busy ? 'Saving...' : widget.endMode ? 'Save final route' : 'Save route')),
         ],
       ),
     );
@@ -1014,7 +1681,10 @@ class FinalTallyCard extends StatelessWidget {
             const SizedBox(height: 8),
             ReportRow('Gross', money(shift['gross_earnings'])),
             ReportRow('Trips', shift['trips'].toString()),
-            ReportRow('Miles', parse(shift['miles']).toStringAsFixed(1)),
+            ReportRow('Total miles', parse(shift['miles']).toStringAsFixed(1)),
+            ReportRow('GPS tracked miles', parse(shift['tracked_miles']).toStringAsFixed(1)),
+            ReportRow('Average MPH', parse(shift['average_speed_mph']).toStringAsFixed(0)),
+            ReportRow('Vehicle wear reserve', money(metrics['maintenance_reserve'])),
             ReportRow('Net hourly', money(metrics['net_hourly'])),
             ReportRow('Net profit', money(metrics['net_profit'])),
           ],
@@ -1211,20 +1881,41 @@ class _BreakGuidePageState extends State<BreakGuidePage> {
 
   @override
   Widget build(BuildContext context) {
+    final required = widget.shift['break_required'] == true || widget.shift['break_status']?['break_required'] == true;
     return Scaffold(
-      appBar: AppBar(title: const Text('Break Zones')),
+      appBar: AppBar(title: const Text('Choose a recovery stop')),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
               children: [
-                if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                Container(
+                  padding: const EdgeInsets.all(17),
+                  decoration: BoxDecoration(color: required ? AppPalette.coralPale : const Color(0xfffff2d3), borderRadius: BorderRadius.circular(22)),
+                  child: Row(
+                    children: [
+                      RoundedIcon(icon: Icons.coffee_rounded, background: required ? AppPalette.coral : AppPalette.gold, foreground: required ? Colors.white : AppPalette.navy),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          required ? 'A 15 minute stop is required before recording another delivery.' : 'Choose a safe place to pause and let the reset timer run.',
+                          style: const TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w700, height: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                ],
+                const SizedBox(height: 13),
                 if (location != null) DataMap(origin: location!, zones: zones, hotspots: hotspots),
                 const SizedBox(height: 16),
-                Text('Closest break locations', style: Theme.of(context).textTheme.titleLarge),
+                Text('Safe stops nearby', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 10),
                 ...zones.map((zone) => ZoneTile(zone: zone as Map<String, dynamic>, onConfirm: () => confirmBreak(zone))),
-                if (zones.isEmpty) const Text('No 24-hour gas stations found within the mandated search range. Pull over safely and refresh near a commercial road.'),
+                if (zones.isEmpty) const Text('No 24-hour fuel stops were found nearby. Pull over safely and refresh near a commercial road.', style: TextStyle(color: AppPalette.muted)),
                 if (widget.breakType == 'rest') ...[
                   const SizedBox(height: 14),
                   OutlinedButton.icon(
@@ -1234,7 +1925,7 @@ class _BreakGuidePageState extends State<BreakGuidePage> {
                   ),
                 ],
                 const SizedBox(height: 16),
-                Text('Hot zone places', style: Theme.of(context).textTheme.titleLarge),
+                Text('Nearby activity areas', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 10),
                 ...hotspots.map((hotspot) => HotspotTile(hotspot: hotspot as Map<String, dynamic>)),
               ],
@@ -1449,29 +2140,59 @@ class _ZonesPageState extends State<ZonesPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Hot Zones')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: SafeArea(
+        child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 22, 16, 108),
         children: [
+          const Row(
+            children: [
+              LogoBadge(),
+              SizedBox(width: 11),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('RECOVERY STOPS', style: TextStyle(color: AppPalette.muted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                  Text('Breaks & Places', style: TextStyle(color: AppPalette.navy, fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -.6)),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: const Color(0xfffff2d3), borderRadius: BorderRadius.circular(24)),
+            child: const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                RoundedIcon(icon: Icons.self_improvement_rounded, background: AppPalette.gold, foreground: AppPalette.navy),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text('Safe pauses keep the route steady. Your plan uses a 15 minute recovery stop after 5 completed deliveries or once a break is due.', style: TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w600, height: 1.4)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
           FilledButton.icon(
             onPressed: loading ? null : load,
-            icon: const Icon(Icons.my_location),
-            label: Text(loading ? 'Locating...' : 'Use My Location'),
+            icon: const Icon(Icons.my_location_rounded),
+            label: Text(loading ? 'Finding safe stops...' : 'Find nearby safe stops'),
           ),
           const SizedBox(height: 12),
-          const Text('Activity is estimated from public restaurant, cafe, convenience, and retail POI density. It is not Uber or delivery-platform order data.', style: TextStyle(color: Color(0xff98a2b3), height: 1.35)),
+          const Text('Nearby activity uses public map locations only. It is not Uber, DoorDash, or delivery-platform order data.', style: TextStyle(color: AppPalette.muted, height: 1.35, fontSize: 12)),
           const SizedBox(height: 16),
           if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           if (location != null) DataMap(origin: location!, zones: zones, hotspots: hotspots),
           const SizedBox(height: 16),
-          Text('24-hour break spots', style: Theme.of(context).textTheme.titleLarge),
+          Text('24-hour safe stops', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 10),
           ...zones.map((zone) => ZoneTile(zone: zone as Map<String, dynamic>, onConfirm: null)),
           const SizedBox(height: 16),
-          Text('Hot zone places', style: Theme.of(context).textTheme.titleLarge),
+          Text('Nearby activity', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 10),
           ...hotspots.map((hotspot) => HotspotTile(hotspot: hotspot as Map<String, dynamic>)),
         ],
+        ),
       ),
     );
   }
@@ -1488,26 +2209,27 @@ class DataMap extends StatelessWidget {
     return AspectRatio(
       aspectRatio: 1.25,
       child: Card(
+        color: AppPalette.paper,
         child: LayoutBuilder(
           builder: (context, constraints) {
             return Stack(
               clipBehavior: Clip.hardEdge,
               children: [
                 Positioned.fill(child: CustomPaint(painter: MapGridPainter())),
-                const Center(child: Icon(Icons.navigation, color: Colors.white, size: 30)),
+                const Center(child: Icon(Icons.navigation_rounded, color: AppPalette.navy, size: 30)),
                 ...hotspots.take(10).map((item) => _mapDot(
                       constraints: constraints,
                       item: item as Map<String, dynamic>,
-                      color: const Color(0x99fdb022),
+                      color: const Color(0x99f6c667),
                       size: (18 + parse(item['score']).clamp(0, 16)).toDouble(),
                     )),
                 ...zones.take(8).map((item) => _mapDot(
                       constraints: constraints,
                       item: item as Map<String, dynamic>,
-                      color: const Color(0xff32d583),
+                      color: AppPalette.mint,
                       size: 14,
                     )),
-                const Positioned(left: 12, bottom: 12, child: Text('Open POI heat map', style: TextStyle(color: Color(0xff98a2b3)))),
+                const Positioned(left: 12, bottom: 12, child: Text('Public-place map', style: TextStyle(color: AppPalette.muted, fontWeight: FontWeight.w600))),
               ],
             );
           },
@@ -1543,7 +2265,7 @@ class MapGridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xff26313a)
+      ..color = AppPalette.line
       ..strokeWidth = 1;
     for (var i = 1; i < 5; i++) {
       canvas.drawLine(Offset(size.width * i / 5, 0), Offset(size.width * i / 5, size.height), paint);
@@ -1565,7 +2287,7 @@ class ZoneTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
-        leading: Icon(zone['open_24_7'] == true ? Icons.local_gas_station : Icons.place_outlined, color: const Color(0xff32d583)),
+        leading: RoundedIcon(icon: zone['open_24_7'] == true ? Icons.local_gas_station_rounded : Icons.place_outlined, background: AppPalette.mintPale, foreground: AppPalette.mint),
         title: Text(zone['name']?.toString() ?? 'Break location'),
         subtitle: Text('${zone['distance_miles']} mi - ${zone['kind']} ${zone['open_24_7'] == true ? '- 24/7' : ''}'),
         trailing: onConfirm == null ? IconButton(
@@ -1587,7 +2309,7 @@ class HotspotTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
-        leading: const Icon(Icons.local_fire_department_outlined, color: Color(0xfffdb022)),
+        leading: const RoundedIcon(icon: Icons.storefront_outlined, background: Color(0xfffff2d3), foreground: Color(0xffc68724)),
         title: Text(hotspot['label']?.toString() ?? 'Activity cluster'),
         subtitle: Text('${hotspot['distance_miles']} mi - density score ${hotspot['score']}'),
       ),
@@ -1629,6 +2351,12 @@ class _WeeklyPageState extends State<WeeklyPage> {
     load();
   }
 
+  @override
+  void didUpdateWidget(covariant WeeklyPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTick != widget.refreshTick) load();
+  }
+
   Future<void> load() async {
     report = await widget.api.request('GET', '/reports/weekly') as Map<String, dynamic>;
     if (mounted) setState(() {});
@@ -1638,19 +2366,58 @@ class _WeeklyPageState extends State<WeeklyPage> {
   Widget build(BuildContext context) {
     final data = report;
     return Scaffold(
-      appBar: AppBar(title: const Text('Weekly Reports')),
-      body: data == null
+      body: SafeArea(
+        child: data == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 22, 16, 108),
               children: [
+                const Row(
+                  children: [
+                    LogoBadge(),
+                    SizedBox(width: 11),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('PROGRESS', style: TextStyle(color: AppPalette.muted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                        Text('My Week', style: TextStyle(color: AppPalette.navy, fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -.6)),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(25),
+                    gradient: const LinearGradient(colors: [Color(0xff193452), AppPalette.navy], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('TAKE-HOME PICTURE', style: TextStyle(color: AppPalette.gold, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+                      const SizedBox(height: 8),
+                      Text(money(data['net_profit']), style: const TextStyle(color: Colors.white, fontSize: 35, fontWeight: FontWeight.w800, letterSpacing: -1)),
+                      const Text('estimated net after fuel, tax set-aside and vehicle wear', style: TextStyle(color: Color(0xffcbd6e2), fontSize: 12)),
+                      const SizedBox(height: 17),
+                      Row(
+                        children: [
+                          HeroValue(label: 'Gross', value: money(data['gross_earnings'])),
+                          HeroValue(label: 'Trips', value: data['trips'].toString()),
+                          HeroValue(label: 'Net / hr', value: money(data['net_hourly'])),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
                 Wrap(
                   spacing: 12,
                   runSpacing: 12,
                   children: [
-                    MetricCard(label: 'Gross', value: money(data['gross_earnings']), icon: Icons.trending_up),
-                    MetricCard(label: 'Net Hourly', value: money(data['net_hourly']), icon: Icons.payments_outlined),
                     MetricCard(label: 'Miles', value: parse(data['miles']).toStringAsFixed(1), icon: Icons.route_outlined),
+                    MetricCard(label: 'GPS Tracked', value: parse(data['tracked_miles']).toStringAsFixed(1), icon: Icons.gps_fixed_outlined),
+                    MetricCard(label: 'Avg MPH', value: parse(data['average_speed_mph']).toStringAsFixed(0), icon: Icons.speed_rounded),
                     MetricCard(label: 'Gas Used', value: '${parse(data['gas_used_gallons']).toStringAsFixed(1)} gal', icon: Icons.local_gas_station_outlined),
                     MetricCard(label: 'Tax Set Aside', value: money(data['tax_set_aside']), icon: Icons.account_balance_outlined),
                   ],
@@ -1661,8 +2428,9 @@ class _WeeklyPageState extends State<WeeklyPage> {
                 ReportRow('Active hours', (data['active_minutes'] / 60).toStringAsFixed(1)),
                 ReportRow('Daily hours', (data['daily_minutes'] / 60).toStringAsFixed(1)),
                 ReportRow('Trips', data['trips'].toString()),
+                ReportRow('Maximum MPH recorded', parse(data['max_speed_mph']).toStringAsFixed(0)),
                 ReportRow('Gas used', '${parse(data['gas_used_gallons']).toStringAsFixed(2)} gal'),
-                ReportRow('Maintenance reserve', money(data['maintenance_reserve'])),
+                ReportRow('Vehicle wear reserve', money(data['maintenance_reserve'])),
                 ReportRow('Net profit', money(data['net_profit'])),
                 const SizedBox(height: 18),
                 OutlinedButton.icon(
@@ -1672,6 +2440,7 @@ class _WeeklyPageState extends State<WeeklyPage> {
                 ),
               ],
             ),
+      ),
     );
   }
 
@@ -1701,38 +2470,74 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: SafeArea(
+        child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 22, 16, 108),
         children: [
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: Text(user['email'] as String),
-              subtitle: const Text('Local GigOS account'),
+          const Row(
+            children: [
+              LogoBadge(),
+              SizedBox(width: 11),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('SETUP', style: TextStyle(color: AppPalette.muted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                  Text('Garage & Safety', style: TextStyle(color: AppPalette.navy, fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -.6)),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: AppPalette.bluePale, borderRadius: BorderRadius.circular(24)),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Vehicle wear tracking', style: TextStyle(color: AppPalette.navy, fontSize: 18, fontWeight: FontWeight.w800)),
+                SizedBox(height: 7),
+                Text('Mileage drives your fuel estimate and a $0.15 per mile maintenance reserve, so every route leaves room for tires, oil and repairs.', style: TextStyle(color: AppPalette.muted, height: 1.42)),
+              ],
             ),
           ),
           const SizedBox(height: 12),
           Card(
             child: ListTile(
-              leading: const Icon(Icons.directions_car_outlined),
-              title: const Text('Vehicle profile'),
-              subtitle: const Text('Pick one active vehicle for MPG and gas-cost estimates.'),
+              leading: const RoundedIcon(icon: Icons.person_outline, background: AppPalette.purplePale, foreground: Color(0xff9276bc)),
+              title: Text(user['email'] as String),
+              subtitle: const Text('Driver account'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const RoundedIcon(icon: Icons.directions_car_outlined, background: AppPalette.mintPale, foreground: AppPalette.mint),
+              title: const Text('My vehicle'),
+              subtitle: const Text('Choose MPG and fuel price for automatic cost estimates.'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VehicleSetupPage(api: api))),
             ),
           ),
           const SizedBox(height: 12),
           Card(
-            child: const ListTile(
-              leading: Icon(Icons.lock_outline),
-              title: Text('Privacy first'),
-              subtitle: Text('GigOS never stores delivery platform passwords and does not scrape or use third-party gig platform APIs.'),
+            child: ListTile(
+              leading: const RoundedIcon(icon: Icons.shield_outlined, background: Color(0xfffff2d3), foreground: Color(0xffc68724)),
+              title: const Text('Privacy and tracking limits'),
+              subtitle: const Text('Read how GPS summaries and delivery-platform independence work.'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyPage())),
             ),
           ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(color: AppPalette.coralPale, borderRadius: BorderRadius.circular(20)),
+            child: const Text('Background route recording is not available in the current web install. A native mobile release with location permission is required before relying on GigOS while another app is on screen.', style: TextStyle(color: AppPalette.navy, height: 1.4, fontSize: 12)),
+          ),
           const SizedBox(height: 18),
-          OutlinedButton.icon(onPressed: onLogout, icon: const Icon(Icons.logout), label: const Text('Logout')),
+          OutlinedButton.icon(onPressed: onLogout, icon: const Icon(Icons.logout_rounded), label: const Text('Sign out')),
         ],
+        ),
       ),
     );
   }
@@ -1815,22 +2620,28 @@ class _VehicleSetupPageState extends State<VehicleSetupPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Vehicle Profile')),
+      appBar: AppBar(title: const Text('My vehicle')),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
               children: [
                 if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                Container(
+                  padding: const EdgeInsets.all(17),
+                  decoration: BoxDecoration(color: AppPalette.bluePale, borderRadius: BorderRadius.circular(22)),
+                  child: const Text('Your active vehicle turns route miles into estimated fuel cost and a maintenance reserve. Set fuel price whenever it changes.', style: TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w600, height: 1.4)),
+                ),
+                const SizedBox(height: 18),
                 Text('Active vehicle', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
-                if (vehicles.isEmpty) const Text('Add your vehicle before going on shift so GigOS can estimate fuel cost from MPG.'),
+                if (vehicles.isEmpty) const Text('Add your vehicle before starting a route so GigOS can estimate cost from MPG.', style: TextStyle(color: AppPalette.muted)),
                 ...vehicles.map((item) {
                   final vehicle = item as Map<String, dynamic>;
                   return Card(
                     margin: const EdgeInsets.only(bottom: 10),
                     child: ListTile(
-                      leading: Icon(vehicle['is_active'] == true ? Icons.check_circle : Icons.radio_button_unchecked, color: const Color(0xff32d583)),
+                      leading: Icon(vehicle['is_active'] == true ? Icons.check_circle : Icons.radio_button_unchecked, color: AppPalette.mint),
                       title: Text('${vehicle['year']} ${vehicle['make']} ${vehicle['model']}'),
                       subtitle: Text('${vehicle['mpg_combined']} MPG combined - \$${vehicle['fuel_price_per_gallon']}/gal'),
                       trailing: vehicle['is_active'] == true ? const Text('Active') : TextButton(onPressed: () => setVehicleActive(vehicle), child: const Text('Use')),
@@ -1858,7 +2669,7 @@ class _VehicleSetupPageState extends State<VehicleSetupPage> {
                 FilledButton.icon(
                   onPressed: saving ? null : saveVehicle,
                   icon: const Icon(Icons.directions_car),
-                  label: Text(saving ? 'Saving...' : 'Save as Active Vehicle'),
+                  label: Text(saving ? 'Saving...' : 'Use this vehicle'),
                 ),
               ],
             ),
@@ -1872,12 +2683,15 @@ class SetupPromptCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return Material(
+      color: AppPalette.mintPale,
+      borderRadius: BorderRadius.circular(22),
       child: ListTile(
-        leading: const Icon(Icons.directions_car, color: Color(0xff32d583)),
-        title: const Text('Add your vehicle'),
-        subtitle: const Text('Set MPG once so shifts can estimate fuel cost automatically.'),
-        trailing: const Icon(Icons.chevron_right),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+        leading: const RoundedIcon(icon: Icons.directions_car_rounded, background: AppPalette.mint, foreground: Colors.white),
+        title: const Text('Set up your vehicle', style: TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: const Text('Add MPG once to calculate fuel and wear.', style: TextStyle(color: AppPalette.muted)),
+        trailing: const Icon(Icons.chevron_right, color: AppPalette.navy),
         onTap: onTap,
       ),
     );
@@ -1890,15 +2704,57 @@ class PrivacyPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Privacy')),
-      body: const Padding(
-        padding: EdgeInsets.all(16),
-        child: Card(
-          child: Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('$disclaimer\n\nNo scraping. No third-party gig platform API usage. Never store platform passwords.', style: TextStyle(height: 1.45)),
+      appBar: AppBar(title: const Text('Privacy & location')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        children: const [
+          RoundedNotice(
+            icon: Icons.location_on_outlined,
+            title: 'GPS summary only',
+            body: 'When you start route recording, GigOS saves traveled miles and MPH summaries for your shift. It does not save a breadcrumb map of your route.',
+            color: AppPalette.bluePale,
           ),
-        ),
+          SizedBox(height: 12),
+          RoundedNotice(
+            icon: Icons.phone_iphone_rounded,
+            title: 'Current web limit',
+            body: 'This PWA records GPS reliably only while it remains active. Recording in the background beside Uber or DoorDash requires a native mobile version and location permission.',
+            color: Color(0xfffff2d3),
+          ),
+          SizedBox(height: 12),
+          RoundedNotice(
+            icon: Icons.lock_outline_rounded,
+            title: 'Independent companion',
+            body: '$disclaimer\n\nNo scraping, platform passwords, or third-party gig-platform API access.',
+            color: AppPalette.mintPale,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class RoundedNotice extends StatelessWidget {
+  const RoundedNotice({super.key, required this.icon, required this.title, required this.body, required this.color});
+  final IconData icon;
+  final String title;
+  final String body;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(22)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: AppPalette.navy),
+          const SizedBox(height: 9),
+          Text(title, style: const TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w800, fontSize: 17)),
+          const SizedBox(height: 5),
+          Text(body, style: const TextStyle(color: AppPalette.muted, height: 1.43)),
+        ],
       ),
     );
   }
@@ -1920,11 +2776,11 @@ class MetricCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Center(child: Icon(icon, color: const Color(0xff32d583))),
+              Center(child: Icon(icon, color: AppPalette.mint)),
               const SizedBox(height: 12),
               Text(value, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(height: 3),
-              Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xff98a2b3))),
+              Text(label, textAlign: TextAlign.center, style: const TextStyle(color: AppPalette.muted)),
             ],
           ),
         ),
@@ -1944,8 +2800,9 @@ class ShiftTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
-        title: Text('${shift['platform']} · ${money(shift['gross_earnings'])}'),
-        subtitle: Text('${DateFormat.MMMd().add_jm().format(DateTime.parse(shift['started_at'] as String).toLocal())} · ${shift['metrics']['total_minutes']} min'),
+        leading: const RoundedIcon(icon: Icons.route_outlined, background: AppPalette.mintPale, foreground: AppPalette.mint),
+        title: Text('${shift['platform']} - ${money(shift['gross_earnings'])}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text('${DateFormat.MMMd().add_jm().format(DateTime.parse(shift['started_at'] as String).toLocal())} - ${shift['metrics']['total_minutes']} min'),
         trailing: const Icon(Icons.chevron_right),
         onTap: () async {
           final result = await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ShiftFormPage(api: api, shift: shift)));
@@ -2040,6 +2897,21 @@ bool isToday(DateTime date) {
 double parse(dynamic value) => double.tryParse(value.toString()) ?? 0;
 
 double sumField(List<dynamic> items, String field) => items.fold(0, (sum, item) => sum + parse(item[field]));
+
+double rounded(double value) => double.parse(value.toStringAsFixed(2));
+
+double milesBetween(GeoPoint first, GeoPoint second) {
+  const earthRadiusMiles = 3958.8;
+  final latDistance = (second.lat - first.lat) * math.pi / 180;
+  final lonDistance = (second.lon - first.lon) * math.pi / 180;
+  final a = math.sin(latDistance / 2) * math.sin(latDistance / 2) +
+      math.cos(first.lat * math.pi / 180) *
+          math.cos(second.lat * math.pi / 180) *
+          math.sin(lonDistance / 2) *
+          math.sin(lonDistance / 2);
+  final bounded = a.clamp(0.0, 1.0).toDouble();
+  return earthRadiusMiles * 2 * math.atan2(math.sqrt(bounded), math.sqrt(1 - bounded));
+}
 
 String money(dynamic value) => NumberFormat.simpleCurrency().format(parse(value));
 

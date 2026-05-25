@@ -1,5 +1,5 @@
 name: gigos
-description: GigOS independent gig-worker shift tracker PWA.
+description: GigOS independent driver companion for route, break, and vehicle-cost tracking.
 publish_to: "none"
 version: 0.1.0+1
 
