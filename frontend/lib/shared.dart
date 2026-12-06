@@ -4,7 +4,7 @@ import 'package:http/http.dart' as http;
 
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL',
     defaultValue: 'http://localhost:8000');
-const appVersionLabel = 'v0.3.0 (Build 5)';
+const appVersionLabel = 'v0.3.1 (Build 6)';
 
 class AppPalette {
   static const navy = Color(0xff14263d);

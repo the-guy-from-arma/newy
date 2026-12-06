@@ -48,7 +48,27 @@ Deployment runs `alembic upgrade head`, including the new `planner_weeks` table.
 GitHub Actions runs backend tests, database migration, Flutter analysis,
 widget tests, and a release PWA build on pushes and pull requests.
 
-### Application stack
+### Owner login and vehicle entry (v0.3.1)
+
+Set `OWNER_EMAIL` and `OWNER_PASSWORD` together on the backend service to create
+the initial owner login on startup. Use a generated password of at least 12
+characters and at most 72 UTF-8 bytes. The database stores its bcrypt hash.
+Startup only creates a missing account: it never overwrites an existing user's
+password, and changing this environment variable is not a password-reset flow.
+Keep real credentials in Railway, never in this repository. The owner uses the
+normal email/password login screen and has the same private scheduling workspace
+as other accounts.
+
+Vehicle setup now has a searchable common-vehicle catalog. Search by make,
+model, year, or a combination and select a result to autofill its details. All
+fields remain editable; editing a catalog result switches the saved profile to
+custom values. Any make or model can be entered without a catalog match. Custom
+profiles require a year (1980–2035), make, model, combined MPG, and fuel price;
+blank city/highway MPG fields use combined MPG. MPG is an estimate supplied by
+the catalog or user, not an external manufacturer lookup. The catalog API also
+supports `q`, `year`, and `make` query filters.
+
+### Runtime stack
 
 - Flutter Web mobile-first PWA frontend
 - FastAPI backend

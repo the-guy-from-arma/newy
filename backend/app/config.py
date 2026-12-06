@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import field_validator
+from pydantic import EmailStr, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,6 +13,18 @@ class Settings(BaseSettings):
     seed_demo_accounts: bool = False
     gemini_api_key: str = ""
     gemini_model: str = ""
+    owner_email: EmailStr | None = None
+    owner_password: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def owner_credentials(self):
+        if bool(self.owner_email) != bool(self.owner_password):
+            raise ValueError("Set OWNER_EMAIL and OWNER_PASSWORD together")
+        if self.owner_password:
+            password = self.owner_password.get_secret_value()
+            if len(password) < 12 or len(password.encode("utf-8")) > 72:
+                raise ValueError("OWNER_PASSWORD must be at least 12 characters and at most 72 UTF-8 bytes")
+        return self
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'shared.dart';
 import 'planner.dart';
+import 'vehicle_setup.dart';
 
 const disclaimer =
     'GigOS is an independent driver companion for route, mileage, speed-summary, break, vehicle-cost, and earnings tracking. Not affiliated with Uber, DoorDash, Grubhub, Instacart, Amazon Flex, or any delivery platform.';
@@ -2572,140 +2573,6 @@ class SettingsPage extends StatelessWidget {
         ],
         ),
       ),
-    );
-  }
-}
-
-class VehicleSetupPage extends StatefulWidget {
-  const VehicleSetupPage({super.key, required this.api});
-  final ApiClient api;
-
-  @override
-  State<VehicleSetupPage> createState() => _VehicleSetupPageState();
-}
-
-class _VehicleSetupPageState extends State<VehicleSetupPage> {
-  List<dynamic> catalog = [];
-  List<dynamic> vehicles = [];
-  Map<String, dynamic>? selected;
-  final fuelPrice = TextEditingController(text: '3.50');
-  bool loading = true;
-  bool saving = false;
-  String? error;
-
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  @override
-  void dispose() {
-    fuelPrice.dispose();
-    super.dispose();
-  }
-
-  Future<void> load() async {
-    try {
-      catalog = await widget.api.request('GET', '/vehicles/catalog') as List<dynamic>;
-      vehicles = await widget.api.request('GET', '/vehicles') as List<dynamic>;
-      selected = catalog.isNotEmpty ? catalog.first as Map<String, dynamic> : null;
-      error = null;
-    } catch (err) {
-      error = err.toString().replaceFirst('Exception: ', '');
-    }
-    if (mounted) setState(() => loading = false);
-  }
-
-  Future<void> saveVehicle() async {
-    if (selected == null) return;
-    setState(() {
-      saving = true;
-      error = null;
-    });
-    try {
-      final vehicle = await widget.api.request('POST', '/vehicles', body: {
-        'catalog_id': selected!['id'],
-        'nickname': '${selected!['make']} ${selected!['model']}',
-        'fuel_price_per_gallon': parse(fuelPrice.text),
-        'is_active': true,
-      }) as Map<String, dynamic>;
-      if (mounted) Navigator.of(context).pop(vehicle);
-    } catch (err) {
-      if (mounted) {
-        setState(() => error = err.toString().replaceFirst('Exception: ', ''));
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error ?? 'Could not save vehicle')));
-      }
-    } finally {
-      if (mounted) setState(() => saving = false);
-    }
-  }
-
-  Future<void> setVehicleActive(Map<String, dynamic> vehicle) async {
-    try {
-      final active = await widget.api.request('PATCH', '/vehicles/${vehicle['id']}/active') as Map<String, dynamic>;
-      if (mounted) Navigator.of(context).pop(active);
-    } catch (err) {
-      if (mounted) setState(() => error = err.toString().replaceFirst('Exception: ', ''));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('My vehicle')),
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-              children: [
-                if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                Container(
-                  padding: const EdgeInsets.all(17),
-                  decoration: BoxDecoration(color: AppPalette.bluePale, borderRadius: BorderRadius.circular(22)),
-                  child: const Text('Your active vehicle turns route miles into estimated fuel cost and a maintenance reserve. Set fuel price whenever it changes.', style: TextStyle(color: AppPalette.navy, fontWeight: FontWeight.w600, height: 1.4)),
-                ),
-                const SizedBox(height: 18),
-                Text('Active vehicle', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 8),
-                if (vehicles.isEmpty) const Text('Add your vehicle before starting a route so GigOS can estimate cost from MPG.', style: TextStyle(color: AppPalette.muted)),
-                ...vehicles.map((item) {
-                  final vehicle = item as Map<String, dynamic>;
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: ListTile(
-                      leading: Icon(vehicle['is_active'] == true ? Icons.check_circle : Icons.radio_button_unchecked, color: AppPalette.mint),
-                      title: Text('${vehicle['year']} ${vehicle['make']} ${vehicle['model']}'),
-                      subtitle: Text('${vehicle['mpg_combined']} MPG combined - \$${vehicle['fuel_price_per_gallon']}/gal'),
-                      trailing: vehicle['is_active'] == true ? const Text('Active') : TextButton(onPressed: () => setVehicleActive(vehicle), child: const Text('Use')),
-                    ),
-                  );
-                }),
-                const SizedBox(height: 18),
-                Text('Add common vehicle', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<Map<String, dynamic>>(
-                  value: selected,
-                  items: catalog.map((item) {
-                    final car = item as Map<String, dynamic>;
-                    return DropdownMenuItem<Map<String, dynamic>>(
-                      value: car,
-                      child: Text('${car['year']} ${car['make']} ${car['model']} - ${car['mpg_combined']} MPG'),
-                    );
-                  }).toList(),
-                  onChanged: (value) => setState(() => selected = value),
-                  decoration: const InputDecoration(labelText: 'Vehicle'),
-                ),
-                const SizedBox(height: 12),
-                TextField(controller: fuelPrice, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Fuel price per gallon')),
-                const SizedBox(height: 18),
-                FilledButton.icon(
-                  onPressed: saving ? null : saveVehicle,
-                  icon: const Icon(Icons.directions_car),
-                  label: Text(saving ? 'Saving...' : 'Use this vehicle'),
-                ),
-              ],
-            ),
     );
   }
 }

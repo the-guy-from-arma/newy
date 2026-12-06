@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import and_, select
+from sqlalchemy import and_, select, or_, cast, String
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -25,9 +25,17 @@ def ensure_catalog(db: Session) -> None:
 
 
 @router.get("/catalog", response_model=list[VehicleCatalogRead])
-def vehicle_catalog(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> list[VehicleCatalog]:
+def vehicle_catalog(q: str = "", year: int | None = None, make: str | None = None, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> list[VehicleCatalog]:
     ensure_catalog(db)
-    return list(db.scalars(select(VehicleCatalog).order_by(VehicleCatalog.make, VehicleCatalog.model, VehicleCatalog.year)))
+    query = select(VehicleCatalog)
+    if year is not None:
+        query = query.where(VehicleCatalog.year == year)
+    if make:
+        query = query.where(VehicleCatalog.make.ilike(make, escape="\\"))
+    for word in q.strip().split()[:8]:
+        term = word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.where(or_(VehicleCatalog.make.ilike(f"%{term}%", escape="\\"), VehicleCatalog.model.ilike(f"%{term}%", escape="\\"), cast(VehicleCatalog.year, String).ilike(f"%{term}%", escape="\\")))
+    return list(db.scalars(query.order_by(VehicleCatalog.make, VehicleCatalog.model, VehicleCatalog.year)))
 
 
 @router.get("", response_model=list[UserVehicleRead])

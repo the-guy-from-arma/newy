@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class Platform(StrEnum):
@@ -48,16 +48,21 @@ class VehicleCatalogRead(BaseModel):
 
 class UserVehicleCreate(BaseModel):
     catalog_id: int | None = None
-    nickname: str | None = None
+    nickname: str | None = Field(default=None, max_length=80)
     year: int | None = Field(default=None, ge=1980, le=2035)
-    make: str | None = None
-    model: str | None = None
-    mpg_city: Decimal | None = Field(default=None, gt=0)
-    mpg_highway: Decimal | None = Field(default=None, gt=0)
-    mpg_combined: Decimal | None = Field(default=None, gt=0)
-    fuel_type: str = "gasoline"
-    fuel_price_per_gallon: Decimal = Field(default=Decimal("3.50"), gt=0)
+    make: str | None = Field(default=None, min_length=1, max_length=80)
+    model: str | None = Field(default=None, min_length=1, max_length=120)
+    mpg_city: Decimal | None = Field(default=None, gt=0, le=999.9)
+    mpg_highway: Decimal | None = Field(default=None, gt=0, le=999.9)
+    mpg_combined: Decimal | None = Field(default=None, gt=0, le=999.9)
+    fuel_type: str = Field(default="gasoline", min_length=1, max_length=40)
+    fuel_price_per_gallon: Decimal = Field(default=Decimal("3.50"), gt=0, le=9999.99)
     is_active: bool = True
+
+    @field_validator("make", "model", "nickname", "fuel_type", mode="before")
+    @classmethod
+    def trim_vehicle_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 
 class UserVehicleRead(BaseModel):

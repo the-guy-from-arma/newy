@@ -1,7 +1,7 @@
 name: gigos
 description: GigOS independent driver companion for route, break, and vehicle-cost tracking.
 publish_to: "none"
-version: 0.3.0+5
+version: 0.3.1+6
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

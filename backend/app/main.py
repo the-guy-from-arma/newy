@@ -14,6 +14,7 @@ from app.routers import auth, reports, shifts, vehicles, planner
 from app.schemas import UserRead
 from app.security import get_current_user
 from app.vehicle_seed import catalog_key, catalog_rows
+from app.owner_seed import seed_owner
 
 DISCLAIMER = (
     "GigOS is an independent driver companion for route, mileage, speed-summary, break, vehicle-cost, and earnings tracking. "
@@ -22,7 +23,7 @@ DISCLAIMER = (
 
 app = FastAPI(
     title="GigOS API",
-    version="0.3.0",
+    version="0.3.1",
     description=DISCLAIMER,
 )
 
@@ -45,6 +46,7 @@ app.include_router(planner.router)
 def startup_seed() -> None:
     db = SessionLocal()
     try:
+        seed_owner(db, settings)
         existing = {
             (year, make, model)
             for year, make, model in db.query(VehicleCatalog.year, VehicleCatalog.make, VehicleCatalog.model).all()
