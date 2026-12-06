@@ -4,6 +4,7 @@ import 'shared.dart';
 import 'app_theme.dart';
 import 'preferences_page.dart';
 import 'shift_entry.dart';
+import 'fortnight.dart';
 
 class PlannerPage extends StatefulWidget {
   const PlannerPage(
@@ -60,6 +61,10 @@ class _PlannerPageState extends State<PlannerPage> {
     week = DateTime(now.year, now.month, now.day)
         .subtract(Duration(days: now.weekday - 1));
     selectedDay = now.weekday - 1;
+    if (now.weekday == DateTime.sunday) {
+      week = week.add(const Duration(days: 7));
+      selectedDay = 0;
+    }
     load();
   }
 
@@ -153,6 +158,24 @@ class _PlannerPageState extends State<PlannerPage> {
       if (mounted) setState(() => error = e.toString());
     } finally {
       if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> openFortnight() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final monday = today.subtract(Duration(days: now.weekday - 1));
+    final firstWeek = now.weekday >= DateTime.saturday
+        ? monday.add(const Duration(days: 7))
+        : monday;
+    await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+            builder: (_) =>
+                FortnightPage(api: widget.api, firstWeek: firstWeek)));
+    if (mounted) {
+      await load();
+      widget.onChanged?.call();
     }
   }
 
@@ -976,6 +999,28 @@ class _PlannerPageState extends State<PlannerPage> {
                                 if (plan != null) ...[
                                   const SizedBox(height: 16),
                                   hero(planned, target),
+                                  const SizedBox(height: 16),
+                                  panel(Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text('Plan ahead. Keep your rhythm.',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleLarge),
+                                      const SizedBox(height: 6),
+                                      const Text(
+                                          'See every workday across the next two weeks. Build once, review, and save a schedule you can count on.'),
+                                      const SizedBox(height: 12),
+                                      FilledButton.icon(
+                                          onPressed:
+                                              busy ? null : openFortnight,
+                                          icon:
+                                              const Icon(Icons.calendar_month),
+                                          label: const Text(
+                                              'View next two weeks')),
+                                    ],
+                                  )),
                                   const SizedBox(height: 22),
                                   LayoutBuilder(builder: (context, box) {
                                     final columns = box.maxWidth > 900
@@ -1095,6 +1140,21 @@ class _PlannerPageState extends State<PlannerPage> {
                                                           color: AppPalette
                                                               .muted)),
                                                   const SizedBox(height: 10),
+                                                  if (preview![
+                                                          'fallback_reason'] !=
+                                                      null)
+                                                    Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .only(
+                                                                bottom: 10),
+                                                        child: Text(
+                                                            preview![
+                                                                    'fallback_reason']
+                                                                as String,
+                                                            style: TextStyle(
+                                                                color: AppPalette
+                                                                    .coral))),
                                                   Text((preview!['suggestion']
                                                           as Map)['explanation']
                                                       as String),

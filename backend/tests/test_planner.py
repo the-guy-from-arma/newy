@@ -1,4 +1,5 @@
 from datetime import date, datetime, timedelta, timezone
+import json
 from unittest.mock import patch
 
 import pytest
@@ -133,23 +134,33 @@ def test_preview_does_not_save_and_gemini_not_configured(client):
 def test_gemini_response_validation_and_provider_error(client):
     c, _ = client
     payload = {"plan": WeekPlan().model_dump(mode="json"), "engine": "gemini"}
-    suggestion = local_suggestion(WEEK, WeekPlan(), NOW)
+    invalid = False
 
     class Response:
+        def __init__(self, suggestion):
+            self.suggestion = suggestion
         def raise_for_status(self):
             pass
 
         def json(self):
-            return {"candidates": [{"content": {"parts": [{"text": suggestion.model_dump_json()}]}}]}
+            return {"candidates": [{"content": {"parts": [{"text": json.dumps(self.suggestion)}]}}]}
 
     async def post(*args, **kwargs):
         assert "x-goog-api-key" in kwargs["headers"]
-        return Response()
+        prompt = kwargs['json']['contents'][0]['parts'][0]['text']
+        suggestion = json.loads(prompt[prompt.index('{'):])['validated_draft']
+        if invalid:
+            suggestion['blocks'][0]['start'] = '2029-01-01T00:00:00Z'
+        return Response(suggestion)
 
     with patch.object(planner.settings, "gemini_api_key", "test"), patch.object(planner.settings, "gemini_model", "test-model"), patch.object(planner.httpx.AsyncClient, "post", post):
         assert c.post(f"/planner/weeks/{WEEK}/preview", json=payload).status_code == 200
-        suggestion.blocks[0].start = suggestion.blocks[0].start - timedelta(days=10)
-        assert c.post(f"/planner/weeks/{WEEK}/preview", json=payload).status_code == 502
+        invalid = True
+        fallback = c.post(f"/planner/weeks/{WEEK}/preview", json=payload)
+        assert fallback.status_code == 200
+        assert fallback.json()['engine'] == 'local'
+        assert fallback.json()['fallback_reason']
+        assert c.get(f"/planner/weeks/{WEEK}").json()['plan']['blocks'] == []
 
 
 def test_planner_requires_authentication():
@@ -157,6 +168,30 @@ def test_planner_requires_authentication():
     app.include_router(planner.router)
     with TestClient(app) as c:
         assert c.get(f"/planner/weeks/{WEEK}").status_code == 401
+
+
+def test_provider_timeout_returns_valid_local_draft_without_saving(client):
+    import httpx
+    c, _ = client
+    async def timeout(*args, **kwargs):
+        raise httpx.ReadTimeout('provider timed out')
+    with patch.object(planner.settings, 'gemini_api_key', 'test'), patch.object(planner.settings, 'gemini_model', 'test'), patch.object(planner.httpx.AsyncClient, 'post', timeout):
+        result = c.post(f'/planner/weeks/{WEEK}/preview', json={'engine': 'gemini', 'plan': WeekPlan().model_dump(mode='json')})
+    assert result.status_code == 200
+    assert result.json()['engine'] == 'local'
+    suggestion = Suggestion.model_validate(result.json()['suggestion'])
+    validate_suggestion(WEEK, WeekPlan(), suggestion, NOW)
+    assert c.get(f'/planner/weeks/{WEEK}').json()['plan']['blocks'] == []
+
+
+def test_past_week_skips_provider_and_explains_no_windows(client):
+    c, _ = client
+    with patch.object(planner.settings, 'gemini_api_key', 'test'), patch.object(planner.settings, 'gemini_model', 'test'), patch.object(planner.httpx.AsyncClient, 'post') as provider:
+        result = c.post('/planner/weeks/2020-01-06/preview', json={'engine': 'gemini', 'plan': WeekPlan().model_dump(mode='json')})
+    assert result.status_code == 200
+    assert result.json()['suggestion']['blocks'] == []
+    assert 'next two weeks' in result.json()['fallback_reason']
+    provider.assert_not_called()
 
 
 def test_session_ceiling_includes_breaks_and_cannot_be_split_away():

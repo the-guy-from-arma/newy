@@ -6,6 +6,22 @@ GigOS is an independent driver companion for gig-work routes. Its route-board UI
 
 ## Work & life planner (v0.3.0)
 
+### Plan ahead and Gemini recovery (v0.6.0)
+
+**View next two weeks** on the overview opens 14 dated workdays, including saved
+shifts, events, protected days off, and separate hour totals/shortfalls for each
+week. Build a two-week local draft, review both weeks, then accept and save.
+Existing commitments are preserved. Each week remains independently versioned;
+if one save conflicts, the screen reports which week saved and offers a reload.
+Earlier/later controls let you browse any pair of adjacent weeks. On Sundays,
+the main weekly overview opens on the upcoming Monday.
+
+Gemini now uses a compact provider schema to avoid Google's schema-complexity
+rejection, then personalizes a deterministic, validated schedule. It cannot move,
+extend, add or remove time blocks. Invalid provider output or provider failures
+return a clearly labeled local draft instead of a dead-end 502. Empty or past
+windows skip the provider and explain why nothing fits. Preview never saves.
+
 ### Short shifts and rush presets (v0.5.0)
 
 Open **Rush presets & limits** on the overview, or Settings → Availability & goals.

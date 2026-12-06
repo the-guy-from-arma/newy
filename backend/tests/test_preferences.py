@@ -69,7 +69,10 @@ def test_gemini_cannot_override_unavailable_days(client):
         return Response()
     with patch.object(planner.settings,'gemini_api_key','test'),patch.object(planner.settings,'gemini_model','test'),patch.object(planner.httpx.AsyncClient,'post',post):
         result=c.post('/planner/weeks/2030-01-07/preview',json={'engine':'gemini','plan':WeekPlan().model_dump(mode='json')})
-        assert result.status_code==502
+        assert result.status_code==200
+        assert result.json()['engine']=='local'
+        assert result.json()['fallback_reason']
+        assert all(datetime.fromisoformat(b['start']).weekday()==0 for b in result.json()['suggestion']['blocks'])
     assert c.get('/planner/weeks/2030-01-07').json()['plan']['blocks']==[]
 
 

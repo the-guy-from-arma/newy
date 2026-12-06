@@ -23,7 +23,7 @@ DISCLAIMER = (
 
 app = FastAPI(
     title="GigOS API",
-    version="0.5.0",
+    version="0.6.0",
     description=DISCLAIMER,
 )
 
