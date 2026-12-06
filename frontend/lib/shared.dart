@@ -4,7 +4,7 @@ import 'package:http/http.dart' as http;
 
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL',
     defaultValue: 'http://localhost:8000');
-const appVersionLabel = 'v0.6.0 (Build 9)';
+const appVersionLabel = 'v0.7.0 (Build 10)';
 
 class AppPalette {
   static bool dark = false;

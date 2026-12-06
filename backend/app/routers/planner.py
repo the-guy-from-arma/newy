@@ -13,6 +13,7 @@ from app.database import get_db
 from app.models import User, PlannerWeek, Shift
 from app.security import get_current_user
 from app.preferences import apply_preferences, read_preferences
+from app.routers.roster import refresh_future_assignments
 from app.planning import WeekPlan, PreviewRequest, Suggestion, bounds, validate_week, validate_suggestion, local_suggestion, minutes, windows, validate_shift_limits
 
 router = APIRouter(prefix="/planner", tags=["planner"])
@@ -85,6 +86,7 @@ def save_week(week: date, plan: WeekPlan, db: Session = Depends(get_db), user: U
     if original_version == 0:
         db.add(PlannerWeek(user_id=user.id, week=week, version=1, payload=payload))
         try:
+            refresh_future_assignments(db, user.id)
             db.commit()
         except IntegrityError as exc:
             db.rollback()
@@ -94,6 +96,7 @@ def save_week(week: date, plan: WeekPlan, db: Session = Depends(get_db), user: U
         if changed.rowcount != 1:
             db.rollback()
             raise HTTPException(409, "This week changed. Reload before saving.")
+        refresh_future_assignments(db, user.id)
         db.commit()
     return saved
 

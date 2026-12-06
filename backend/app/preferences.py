@@ -23,6 +23,7 @@ class Preferences(BaseModel):
     earnings_target: float = Field(default=0, ge=0, le=1000000, allow_inf_nan=False)
     hourly_estimate: float = Field(default=25, ge=1, le=1000, allow_inf_nan=False)
     planning_notes: str = Field(default="", max_length=2000)
+    accountability_account: str = Field(default="My separate account", min_length=1, max_length=80)
     mileage_mode: Literal["manual", "gps"] = "manual"
     theme_mode: Literal["system", "light", "dark"] = "system"
 

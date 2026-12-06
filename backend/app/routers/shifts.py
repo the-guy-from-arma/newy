@@ -134,6 +134,7 @@ def start_shift(payload: ShiftStart, db: Session = Depends(get_db), current_user
         platform=payload.platform.value,
         notes=payload.notes,
     )
+    validate_shift_times(shift)
     db.add(shift)
     db.commit()
     db.refresh(shift)

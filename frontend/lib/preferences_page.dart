@@ -17,6 +17,7 @@ class _PreferencesPageState extends State<PreferencesPage> {
   final rate = TextEditingController();
   final notes = TextEditingController();
   final zone = TextEditingController();
+  final accountability = TextEditingController();
   bool busy = true;
   String? error;
   final days = [
@@ -37,7 +38,7 @@ class _PreferencesPageState extends State<PreferencesPage> {
 
   @override
   void dispose() {
-    for (final c in [title, target, rate, notes, zone]) {
+    for (final c in [title, target, rate, notes, zone, accountability]) {
       c.dispose();
     }
     super.dispose();
@@ -66,6 +67,8 @@ class _PreferencesPageState extends State<PreferencesPage> {
         rate.text = '${result['hourly_estimate'] ?? 25}';
         notes.text = result['planning_notes'] as String? ?? '';
         zone.text = result['timezone'] as String? ?? 'America/New_York';
+        accountability.text = result['accountability_account'] as String? ??
+            'My separate account';
       });
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
@@ -87,6 +90,7 @@ class _PreferencesPageState extends State<PreferencesPage> {
         'earnings_target': double.parse(target.text),
         'hourly_estimate': double.parse(rate.text),
         'planning_notes': notes.text.trim(),
+        'accountability_account': accountability.text.trim(),
         'timezone': zone.text.trim()
       });
       await AppTheme.setMode(profile!['theme_mode'] as String? ?? 'system');
@@ -481,6 +485,21 @@ class _PreferencesPageState extends State<PreferencesPage> {
                                       labelText: 'Saved Gemini preferences',
                                       hintText:
                                           'Keep evenings free. Prioritize my main goal.')),
+                            ]),
+                        section(
+                            'Your accountability account.',
+                            'Miss an assigned shift without canceling within two hours of its start: a \$15 mark goes on your account. You move the money yourself, then mark it transferred.',
+                            [
+                              TextFormField(
+                                  controller: accountability,
+                                  maxLength: 80,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Separate account nickname',
+                                      helperText:
+                                          'A label only. GigOS never moves money.'),
+                                  validator: (v) => (v ?? '').trim().isEmpty
+                                      ? 'Name the account'
+                                      : null),
                             ]),
                         section(
                             'Make GigOS feel like yours.',

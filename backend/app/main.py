@@ -1,4 +1,7 @@
 from pathlib import Path
+import asyncio
+import contextlib
+import logging
 
 from fastapi import FastAPI
 from fastapi import Depends
@@ -9,8 +12,9 @@ from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.database import SessionLocal
 from app.models import VehicleCatalog
-from app.models import User
-from app.routers import auth, reports, shifts, vehicles, planner, preferences
+from app.models import User, RosterShift
+from sqlalchemy import select
+from app.routers import auth, reports, shifts, vehicles, planner, preferences, roster
 from app.schemas import UserRead
 from app.security import get_current_user
 from app.vehicle_seed import catalog_key, catalog_rows
@@ -23,7 +27,7 @@ DISCLAIMER = (
 
 app = FastAPI(
     title="GigOS API",
-    version="0.6.0",
+    version="0.7.0",
     description=DISCLAIMER,
 )
 
@@ -41,6 +45,36 @@ app.include_router(reports.router)
 app.include_router(vehicles.router)
 app.include_router(planner.router)
 app.include_router(preferences.router)
+app.include_router(roster.router)
+
+
+def reconcile_attendance():
+    with SessionLocal() as db:
+        user_ids = db.scalars(select(RosterShift.user_id).where(RosterShift.status == "assigned").distinct()).all()
+        for user_id in user_ids:
+            roster.reconcile(db, user_id, roster.now_utc())
+            db.commit()
+
+
+async def attendance_loop():
+    while True:
+        try:
+            await asyncio.to_thread(reconcile_attendance)
+        except Exception as exc:
+            logging.getLogger(__name__).warning("Attendance check will retry: %s", type(exc).__name__)
+        await asyncio.sleep(60)
+
+
+@app.on_event("startup")
+async def start_attendance_checks():
+    app.state.attendance_task = asyncio.create_task(attendance_loop())
+
+
+@app.on_event("shutdown")
+async def stop_attendance_checks():
+    app.state.attendance_task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await app.state.attendance_task
 
 
 @app.on_event("startup")

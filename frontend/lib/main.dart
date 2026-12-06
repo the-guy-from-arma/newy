@@ -9,7 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'shared.dart';
-import 'planner.dart';
+import 'roster_page.dart';
 import 'vehicle_setup.dart';
 import 'app_theme.dart';
 import 'shift_entry.dart';
@@ -356,11 +356,11 @@ class _HomeShellState extends State<HomeShell> {
           api: widget.api,
           onLogout: widget.onLogout,
           onChanged: refresh),
-      PlannerPage(
+      RosterPage(
           api: widget.api, refreshTick: refreshTick, onChanged: refresh),
     ];
     final order = [4, 0, 2, 1, 3];
-    final labels = ['Overview', 'Shifts', 'Insights', 'Rest', 'Settings'];
+    final labels = ['Schedule', 'Shifts', 'Insights', 'Rest', 'Settings'];
     final icons = [
       Icons.space_dashboard_outlined,
       Icons.route_outlined,

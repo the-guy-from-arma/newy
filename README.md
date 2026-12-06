@@ -6,6 +6,32 @@ GigOS is an independent driver companion for gig-work routes. Its route-board UI
 
 ## Work & life planner (v0.3.0)
 
+### Assigned roster and personal accountability (v0.7.0)
+
+The main **Schedule** screen issues a saved, two-week roster automatically:
+one shift with a day, start and end on each available day that has a free future
+window. It prefers rush windows, clips to availability and the elapsed shift cap,
+and protects saved calendar events. If no rush fits, it uses a free availability
+window. The weekly hour target is a guide for this daily roster, not a reason to
+leave an available day empty. Past starts never create new obligations. User
+cancellations stay canceled; settings/event changes reassign future shifts where
+possible or release them without a penalty. Events & ideas opens the advanced
+planner; the saved roster remains the attendance source of truth.
+
+**Swipe my days** lets you swipe right / ✓ to confirm, left / ✕ to cancel a day.
+Choices save immediately. Canceled future days can be restored if they still fit.
+
+A newly issued shift becomes a **no call / no show** two hours after its start
+when there is no check-in, overlapping logged shift, or timely cancellation.
+Check-in opens one hour before start. A server loop checks attendance each minute,
+including while the PWA is closed; the UI also refreshes once per minute. It marks
+exactly **$15 owed** per missed shift. The owner manually transfers money to their
+separate account, then clicks **I transferred $15**. GigOS has no bank connection
+and never transfers money. Account nickname is editable in Settings. Paid marks
+stay in attendance history. A reasoned correction or later logged attendance
+removes the amount owed while retaining the original mark and transfer history.
+All roster and ledger operations are scoped to the authenticated account.
+
 ### Plan ahead and Gemini recovery (v0.6.0)
 
 **View next two weeks** on the overview opens 14 dated workdays, including saved
