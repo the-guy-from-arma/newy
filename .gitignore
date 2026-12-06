@@ -12,8 +12,10 @@ htmlcov/
 frontend/.dart_tool/
 frontend/build/
 frontend/.packages
+frontend/.flutter-plugins-dependencies
 frontend/pubspec.lock
 
 postgres-data/
 *.log
+*.db
 

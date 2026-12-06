@@ -4,7 +4,7 @@ ARG API_BASE_URL=
 COPY frontend/pubspec.yaml frontend/analysis_options.yaml ./
 RUN flutter pub get
 COPY frontend/ .
-RUN flutter build web --release --dart-define=API_BASE_URL=${API_BASE_URL}
+RUN flutter build web --release --dart-define=API_BASE_URL=${API_BASE_URL} --no-web-resources-cdn
 
 FROM python:3.12-slim AS backend
 ENV PYTHONDONTWRITEBYTECODE=1

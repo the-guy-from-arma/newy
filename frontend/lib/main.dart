@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:async';
 import 'dart:math' as math;
 // ignore: avoid_web_libraries_in_flutter
@@ -9,25 +8,11 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8000');
-const appVersionLabel = 'v0.2.1 (Build 4)';
+import 'shared.dart';
+import 'planner.dart';
+
 const disclaimer =
     'GigOS is an independent driver companion for route, mileage, speed-summary, break, vehicle-cost, and earnings tracking. Not affiliated with Uber, DoorDash, Grubhub, Instacart, Amazon Flex, or any delivery platform.';
-
-class AppPalette {
-  static const navy = Color(0xff14263d);
-  static const cream = Color(0xfff6f2ea);
-  static const paper = Color(0xfffffdf8);
-  static const gold = Color(0xfff6c667);
-  static const mint = Color(0xff59a58c);
-  static const mintPale = Color(0xffe5f3ee);
-  static const coral = Color(0xffd56552);
-  static const coralPale = Color(0xfffde8e2);
-  static const bluePale = Color(0xffe5eeff);
-  static const purplePale = Color(0xffeee8f7);
-  static const muted = Color(0xff657184);
-  static const line = Color(0xffe7dfd2);
-}
 
 void main() {
   runApp(const GigOSApp());
@@ -98,80 +83,6 @@ class GigOSApp extends StatelessWidget {
         ),
       ),
       home: const AppRoot(),
-    );
-  }
-}
-
-class ApiClient {
-  ApiClient(this.token);
-  String? token;
-
-  Map<String, String> get headers => {
-        'Content-Type': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-      };
-
-  Uri uri(String path) => Uri.parse('$apiBaseUrl$path');
-
-  Future<dynamic> request(String method, String path, {Map<String, dynamic>? body}) async {
-    final request = http.Request(method, uri(path));
-    request.headers.addAll(headers);
-    if (body != null) request.body = jsonEncode(body);
-    final streamed = await request.send();
-    final response = await http.Response.fromStream(streamed);
-    if (response.statusCode >= 400) {
-      String detail = 'Request failed';
-      try {
-        final decoded = jsonDecode(response.body);
-        final payload = decoded is Map<String, dynamic> ? decoded['detail'] : decoded;
-        if (payload is List && payload.isNotEmpty && payload.first is Map<String, dynamic>) {
-          detail = payload.first['msg']?.toString() ?? payload.toString();
-        } else {
-          detail = payload.toString();
-        }
-      } catch (_) {}
-      throw Exception(detail);
-    }
-    if (response.body.isEmpty) return null;
-    return jsonDecode(response.body);
-  }
-}
-
-class LogoBadge extends StatelessWidget {
-  const LogoBadge({super.key, this.size = 44});
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Container(
-      decoration: BoxDecoration(
-        color: AppPalette.navy,
-        borderRadius: BorderRadius.circular(size * .30),
-        boxShadow: const [BoxShadow(color: Color(0x2614263d), blurRadius: 14, offset: Offset(0, 5))],
-      ),
-      child: const Center(
-        child: Icon(Icons.route_rounded, color: AppPalette.gold, size: 24),
-      ),
-      ),
-    );
-  }
-}
-
-class VersionFooter extends StatelessWidget {
-  const VersionFooter({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.only(top: 24, bottom: 4),
-      child: Text(
-        'GigOS $appVersionLabel',
-        textAlign: TextAlign.center,
-        style: TextStyle(color: AppPalette.muted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .4),
-      ),
     );
   }
 }
@@ -401,7 +312,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int index = 0;
+  int index = 4;
   int refreshTick = 0;
 
   void refresh() => setState(() => refreshTick++);
@@ -413,6 +324,7 @@ class _HomeShellState extends State<HomeShell> {
       BreaksPage(api: widget.api, refreshTick: refreshTick, onChanged: refresh),
       WeeklyPage(api: widget.api, refreshTick: refreshTick),
       SettingsPage(user: widget.user, api: widget.api, onLogout: widget.onLogout),
+      PlannerPage(api: widget.api, refreshTick: refreshTick),
     ];
     return Scaffold(
       extendBody: true,
@@ -460,6 +372,7 @@ class _HomeShellState extends State<HomeShell> {
               NavigationDestination(icon: Icon(Icons.coffee_outlined), selectedIcon: Icon(Icons.coffee_rounded, color: AppPalette.mint), label: 'Breaks'),
               NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart_rounded, color: AppPalette.mint), label: 'Week'),
               NavigationDestination(icon: Icon(Icons.directions_car_outlined), selectedIcon: Icon(Icons.directions_car_rounded, color: AppPalette.mint), label: 'Garage'),
+              NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month, color: AppPalette.mint), label: 'Plan'),
             ],
           ),
         ),
@@ -2615,7 +2528,7 @@ class SettingsPage extends StatelessWidget {
               children: [
                 Text('Vehicle wear tracking', style: TextStyle(color: AppPalette.navy, fontSize: 18, fontWeight: FontWeight.w800)),
                 SizedBox(height: 7),
-                Text('Mileage drives your fuel estimate and a $0.15 per mile maintenance reserve, so every route leaves room for tires, oil and repairs.', style: TextStyle(color: AppPalette.muted, height: 1.42)),
+                Text(r'Mileage drives your fuel estimate and a $0.15 per mile maintenance reserve, so every route leaves room for tires, oil and repairs.', style: TextStyle(color: AppPalette.muted, height: 1.42)),
               ],
             ),
           ),

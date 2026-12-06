@@ -4,7 +4,51 @@ GigOS is an independent driver companion for gig-work routes. Its route-board UI
 
 > GigOS is an independent driver companion for route, mileage, speed-summary, break, vehicle-cost, and earnings tracking. Not affiliated with Uber, DoorDash, Grubhub, Instacart, Amazon Flex, or any delivery platform.
 
-## Stack
+## Work & life planner (v0.3.0)
+
+The app opens on **Plan**, your weekly scheduling dashboard. Set a work target
+(30 hours by default), choose available days and hours, add personal commitments,
+and capture ideas with estimated duration and priority. Work, events, and recovery
+breaks have separate calendar styles. Tap an unlocked block to edit its time or
+notes; use its menu to lock, unlock, or delete it.
+
+**Build local plan** fills available time around existing blocks, prioritizes
+ideas, and leaves 15-minute recovery breaks between work blocks of at most 80
+minutes. Breaks do not count toward work hours. The planner reports any unfilled
+hours instead of scheduling outside your availability. Logged hours come from
+finished shifts and are shown separately from planned hours.
+
+**Ask Gemini** uses the same calendar and validation rules, plus your written
+preferences. Clicking it sends the selected week's events, ideas, availability,
+and preferences to Google's Gemini API. The local planner stays available without
+an AI connection. Configure these on the backend service only:
+
+```text
+GEMINI_API_KEY=<your Google AI Studio key>
+GEMINI_MODEL=<an available Gemini model ID for your account>
+```
+
+Model IDs are configurable so the deployment can follow model availability.
+The integration uses Google's [generateContent API](https://ai.google.dev/api/generate-content)
+with structured JSON output. Keys never enter the frontend build or calendar data.
+Missing configuration disables the Gemini button. Provider failures or invalid AI
+responses leave the saved calendar untouched.
+
+Review a draft before **Accept & save draft**. **Replan future unlocked work**
+proposes replacing only future unlocked work and breaks; personal events, past
+blocks, and locked commitments remain. Saving any calendar change discards an old
+draft. Multiple-device edits use version checks: reload after a conflict.
+
+Calendars and idea inboxes are saved per account and week in PostgreSQL. The
+calendar's default timezone is America/New_York; displayed event times and entry
+use the device timezone. Availability uses the calendar timezone. Monday begins
+each week. The Home, Breaks, Week reports, and Garage tabs remain available.
+
+Deployment runs `alembic upgrade head`, including the new `planner_weeks` table.
+GitHub Actions runs backend tests, database migration, Flutter analysis,
+widget tests, and a release PWA build on pushes and pull requests.
+
+### Application stack
 
 - Flutter Web mobile-first PWA frontend
 - FastAPI backend
