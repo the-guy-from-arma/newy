@@ -22,6 +22,14 @@ def now_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def validate_shift_times(shift: Shift) -> None:
+    start, end = as_utc(shift.started_at), as_utc(shift.ended_at)
+    if start is None or start > now_utc() + timedelta(minutes=1):
+        raise HTTPException(422, "Shift start must be a real time no later than now")
+    if end is not None and (end <= start or end > now_utc() + timedelta(minutes=1)):
+        raise HTTPException(422, "Shift end must be after its start and no later than now")
+
+
 def shift_or_404(db: Session, user_id: int, shift_id: int) -> Shift:
     shift = db.scalar(
         select(Shift)
@@ -138,6 +146,8 @@ def create_shift(payload: ShiftCreate, db: Session = Depends(get_db), current_us
     data["platform"] = payload.platform.value
     shift = Shift(user_id=current_user.id, **data)
     shift.vehicle_id = active_vehicle_id(db, current_user.id)
+    validate_shift_times(shift)
+    apply_vehicle_gas_estimate(db, shift)
     db.add(shift)
     db.commit()
     db.refresh(shift)
@@ -155,6 +165,7 @@ def end_shift(shift_id: int, payload: ShiftEnd, db: Session = Depends(get_db), c
     apply_vehicle_gas_estimate(db, shift, force="miles" in updates and "gas_cost" not in updates)
     if shift.ended_at is None:
         shift.ended_at = now_utc()
+    validate_shift_times(shift)
     shift.updated_at = now_utc()
     db.commit()
     db.refresh(shift)
@@ -169,6 +180,7 @@ def update_shift(shift_id: int, payload: ShiftUpdate, db: Session = Depends(get_
         if field == "platform" and value is not None:
             value = value.value
         setattr(shift, field, value)
+    validate_shift_times(shift)
     apply_vehicle_gas_estimate(db, shift, force="miles" in updates and "gas_cost" not in updates)
     shift.updated_at = now_utc()
     db.commit()

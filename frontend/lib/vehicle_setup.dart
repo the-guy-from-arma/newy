@@ -248,7 +248,7 @@ class _VehicleSetupPageState extends State<VehicleSetupPage> {
                               catalogId == null
                                   ? 'Custom vehicle details'
                                   : 'Catalog details filled in · Edit any field to customize',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   color: AppPalette.mint,
                                   fontWeight: FontWeight.w700)),
                           field(make, 'Make',
@@ -277,7 +277,7 @@ class _VehicleSetupPageState extends State<VehicleSetupPage> {
                               numeric: true,
                               validator: (v) => positive(v, optional: true)),
                           const SizedBox(height: 4),
-                          const Text(
+                          Text(
                               'If city or highway MPG is blank, your combined MPG is used. Fuel estimates use combined MPG.',
                               style: TextStyle(
                                   color: AppPalette.muted, fontSize: 12)),

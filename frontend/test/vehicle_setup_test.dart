@@ -58,7 +58,8 @@ void main() {
         findsOneWidget);
     await tester.enterText(
         find.widgetWithText(TextFormField, 'Model / trim'), 'Prius Custom');
-    await tester.scrollUntilVisible(find.text('Save & use this vehicle'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Save & use this vehicle'), 300,
+        scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Save & use this vehicle'));
     await tester.pumpAndSettle();
     expect(api.saved!['model'], 'Prius Custom');

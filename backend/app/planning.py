@@ -45,6 +45,10 @@ class WeekPlan(BaseModel):
     version: int = Field(default=0, ge=0)
     timezone: str = "America/New_York"
     target_hours: int = Field(default=30, ge=1, le=60)
+    focus: Literal["balanced", "earnings", "project", "hours"] = "balanced"
+    goal_title: str = Field(default="", max_length=160)
+    earnings_target: float = Field(default=0, ge=0, le=1000000, allow_inf_nan=False)
+    hourly_estimate: float = Field(default=25, ge=1, le=1000, allow_inf_nan=False)
     availability: list[Availability] = Field(
         default_factory=lambda: [Availability(day=d) for d in range(5)], max_length=21)
     blocks: list[Block] = Field(default_factory=list, max_length=200)
@@ -121,6 +125,9 @@ def validate_suggestion(week: date, plan: WeekPlan, suggestion: Suggestion, now:
     if len(ids) != len(set(ids)):
         raise ValueError("Generated block IDs must be unique")
     available = windows(week, plan)
+    for b in plan.blocks:
+        if b.kind == "work" and b.start >= now and not any(a <= b.start and b.end <= z for a, z in available):
+            raise ValueError(f'"{b.title}" is outside your availability. Move it or replan unlocked work first.')
     for b in suggestion.blocks:
         if b.kind not in ("work", "break") or b.locked:
             raise ValueError("Planner can only propose unlocked work and break blocks")
@@ -150,7 +157,7 @@ def local_suggestion(week: date, plan: WeekPlan, now: datetime):
     remaining = max(0, plan.target_hours * 60 - sum(minutes(b) for b in plan.blocks if b.kind == "work"))
     blocks = []
     ideas = sorted(plan.ideas, key=lambda i: {"high": 0, "normal": 1, "low": 2}[i.priority])
-    tasks = [[i.title, i.minutes] for i in ideas]
+    tasks = [[i.title, i.minutes] for i in ideas] if plan.focus in ("balanced", "project") else []
     for start, end in windows(week, plan):
         cursor = max(start, now).replace(second=0, microsecond=0)
         if cursor < now:
@@ -168,7 +175,7 @@ def local_suggestion(week: date, plan: WeekPlan, now: datetime):
             if length < 15 and length != remaining and not (tasks and length == tasks[0][1]):
                 cursor += timedelta(minutes=15)
                 continue
-            title = tasks[0][0] if tasks else "Gig work"
+            title = tasks[0][0] if tasks else ("Gig earnings block" if plan.focus == "earnings" else "Gig work")
             stop = cursor + timedelta(minutes=length)
             blocks.append(Block(id=uuid4().hex, title=title, kind="work", start=cursor, end=stop))
             remaining -= length
@@ -179,6 +186,7 @@ def local_suggestion(week: date, plan: WeekPlan, now: datetime):
             if remaining > 0 and stop + timedelta(minutes=15) <= next_start:
                 blocks.append(Block(id=uuid4().hex, title="Recovery break", kind="break", start=stop, end=stop + timedelta(minutes=15)))
             cursor = stop + timedelta(minutes=15)
-    result = Suggestion(blocks=blocks, explanation="Built around your saved commitments and availability. Ideas are included in work hours, highest priority first. Recovery breaks do not count toward your target.")
+    focus_note = "Earnings work gets your available time; ideas stay in the inbox." if plan.focus == "earnings" else "Work-hour focus keeps ideas in the inbox." if plan.focus == "hours" else "Ideas are included in work hours, highest priority first."
+    result = Suggestion(blocks=blocks, explanation=f"Built around your saved commitments and recurring availability. {focus_note} Recovery breaks do not count toward your target.")
     validate_suggestion(week, plan, result, now)
     return result

@@ -22,6 +22,14 @@ class PlannerWeek(Base):
     payload: Mapped[dict] = mapped_column(JSON, nullable=False)
 
 
+class UserPreference(Base):
+    __tablename__ = "user_preferences"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False)
+
+
 class User(Base):
     __tablename__ = "users"
 

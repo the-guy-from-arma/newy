@@ -13,10 +13,29 @@ class PlannerApi extends ApiClient {
     'blocks': <dynamic>[],
     'ideas': <dynamic>[],
   };
+  Map<String, dynamic> profile = {
+    'version': 0,
+    'timezone': 'America/New_York',
+    'target_hours': 30,
+    'availability': <dynamic>[],
+    'focus': 'balanced',
+    'goal_title': '',
+    'earnings_target': 0,
+    'hourly_estimate': 25,
+    'planning_notes': '',
+    'mileage_mode': 'manual',
+    'theme_mode': 'system'
+  };
 
   @override
   Future<dynamic> request(String method, String path,
       {Map<String, dynamic>? body}) async {
+    if (path == '/preferences') {
+      if (method == 'PUT') {
+        profile = {...body!, 'version': (profile['version'] as int) + 1};
+      }
+      return profile;
+    }
     if (method == 'GET') {
       return {'plan': plan, 'completed_hours': 4, 'gemini_available': false};
     }
@@ -46,11 +65,11 @@ void main() {
           home:
               Scaffold(body: PlannerPage(api: PlannerApi(), refreshTick: 0))));
       await tester.pumpAndSettle();
-      expect(find.text('0.0 / 30 hours planned'), findsOneWidget);
+      expect(find.text('0.0 / 30'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.byTooltip('Availability and target'));
       await tester.pumpAndSettle();
-      expect(find.text('Your working week'), findsOneWidget);
+      expect(find.text('Your work preferences'), findsOneWidget);
       await tester.tap(find.byType(Checkbox).first);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -65,7 +84,9 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(body: PlannerPage(api: api, refreshTick: 0))));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Capture idea'));
+    await tester
+        .ensureVisible(find.widgetWithText(OutlinedButton, 'Capture idea'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Capture idea'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Build my business');
     await tester.tap(find.text('Add idea').last);
@@ -79,11 +100,15 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
-  testWidgets('event entry fits a small screen and saves its title', (tester) async {
+  testWidgets('event entry fits a small screen and saves its title',
+      (tester) async {
     final api = PlannerApi();
     await tester.binding.setSurfaceSize(const Size(320, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: PlannerPage(api: api, refreshTick: 0))));
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: PlannerPage(api: api, refreshTick: 0))));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Add event / work'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add event / work'));
     await tester.pumpAndSettle();

@@ -11,7 +11,8 @@ from app.config import settings
 from app.database import get_db
 from app.models import User, PlannerWeek, Shift
 from app.security import get_current_user
-from app.planning import WeekPlan, PreviewRequest, Suggestion, bounds, validate_week, validate_suggestion, local_suggestion, minutes
+from app.preferences import apply_preferences, read_preferences
+from app.planning import WeekPlan, PreviewRequest, Suggestion, bounds, validate_week, validate_suggestion, local_suggestion, minutes, windows
 
 router = APIRouter(prefix="/planner", tags=["planner"])
 
@@ -27,6 +28,7 @@ def check(week, plan):
 def read_week(week: date, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     row = db.scalar(select(PlannerWeek).where(PlannerWeek.user_id == user.id, PlannerWeek.week == week))
     plan = WeekPlan.model_validate(row.payload) if row else WeekPlan()
+    plan = apply_preferences(db, user.id, plan)
     check(week, plan)
     start, end = bounds(week, plan.timezone)
     shifts = db.scalars(select(Shift).where(Shift.user_id == user.id, Shift.started_at < end, Shift.ended_at > start)).all()
@@ -35,12 +37,28 @@ def read_week(week: date, db: Session = Depends(get_db), user: User = Depends(ge
         a = shift.started_at.replace(tzinfo=timezone.utc) if shift.started_at.tzinfo is None else shift.started_at
         b = shift.ended_at.replace(tzinfo=timezone.utc) if shift.ended_at.tzinfo is None else shift.ended_at
         completed += max(0, (min(b, end) - max(a, start)).total_seconds() / 3600)
-    return {"plan": plan, "completed_hours": round(completed, 2), "gemini_available": bool(settings.gemini_api_key and settings.gemini_model)}
+    finished = [s for s in shifts if start <= (s.ended_at.replace(tzinfo=timezone.utc) if s.ended_at.tzinfo is None else s.ended_at) < end]
+    available = windows(week, plan)
+    conflicts = [b.id for b in plan.blocks if b.kind == "work" and not any(a <= b.start and b.end <= z for a, z in available)]
+    return {"plan": plan, "completed_hours": round(completed, 2),
+            "earned": round(sum(float(s.gross_earnings) for s in finished), 2),
+            "shift_count": len(finished), "availability_conflicts": conflicts,
+            "profile": read_preferences(db, user.id),
+            "gemini_available": bool(settings.gemini_api_key and settings.gemini_model)}
 
 
 @router.put("/weeks/{week}", response_model=WeekPlan)
 def save_week(week: date, plan: WeekPlan, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    plan = apply_preferences(db, user.id, plan)
     check(week, plan)
+    previous = db.scalar(select(PlannerWeek).where(PlannerWeek.user_id == user.id, PlannerWeek.week == week))
+    original = {b["id"]: b for b in previous.payload.get("blocks", [])} if previous else {}
+    available = windows(week, plan)
+    for block in plan.blocks:
+        old = original.get(block.id)
+        unchanged = old and datetime.fromisoformat(old["start"]) == block.start and datetime.fromisoformat(old["end"]) == block.end and old.get("kind") == block.kind
+        if block.kind == "work" and block.start >= datetime.now(timezone.utc) and not unchanged and not any(a <= block.start and block.end <= z for a, z in available):
+            raise HTTPException(422, "Work must fit your saved availability. Update Settings or choose an available time.")
     original_version = plan.version
     saved = plan.model_copy(update={"version": original_version + 1})
     payload = saved.model_dump(mode="json")
@@ -61,8 +79,8 @@ def save_week(week: date, plan: WeekPlan, db: Session = Depends(get_db), user: U
 
 
 @router.post("/weeks/{week}/preview")
-async def preview(week: date, request: PreviewRequest, user: User = Depends(get_current_user)):
-    plan = request.plan
+async def preview(week: date, request: PreviewRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    plan = apply_preferences(db, user.id, request.plan)
     check(week, plan)
     now = datetime.now(timezone.utc)
     if request.engine == "local":
@@ -80,7 +98,10 @@ async def preview(week: date, request: PreviewRequest, user: User = Depends(get_
             "15 minutes recovery between work blocks. Total existing and proposed work must not exceed target_hours. "
             "Ideas count as work, prioritise high priority ideas. Do not invent earnings or demand data. Explain any shortfall. "
             f"Week Monday: {week}. Current UTC: {now.isoformat()}. "
-            + json.dumps({"plan": plan.model_dump(mode="json"), "preferences": request.instructions})
+            + " Saved availability is a hard constraint; never assign an unavailable day, even if preferences ask for it. "
+            "Use focus and goal_title to prioritize earnings work, project ideas, hours, or balance. Earnings target and hourly_estimate "
+            "are user estimates, not guaranteed income. Do not exceed the hour budget to promise an earnings target. "
+            + json.dumps({"plan": plan.model_dump(mode="json"), "saved_preferences": read_preferences(db, user.id).model_dump(mode="json"), "preferences": request.instructions})
         )
         try:
             async with httpx.AsyncClient(timeout=45) as client:

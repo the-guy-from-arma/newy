@@ -10,7 +10,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models import VehicleCatalog
 from app.models import User
-from app.routers import auth, reports, shifts, vehicles, planner
+from app.routers import auth, reports, shifts, vehicles, planner, preferences
 from app.schemas import UserRead
 from app.security import get_current_user
 from app.vehicle_seed import catalog_key, catalog_rows
@@ -23,7 +23,7 @@ DISCLAIMER = (
 
 app = FastAPI(
     title="GigOS API",
-    version="0.3.1",
+    version="0.4.0",
     description=DISCLAIMER,
 )
 
@@ -40,6 +40,7 @@ app.include_router(shifts.router)
 app.include_router(reports.router)
 app.include_router(vehicles.router)
 app.include_router(planner.router)
+app.include_router(preferences.router)
 
 
 @app.on_event("startup")

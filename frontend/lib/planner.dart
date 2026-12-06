@@ -1,11 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'shared.dart';
+import 'app_theme.dart';
+import 'preferences_page.dart';
+import 'shift_entry.dart';
 
 class PlannerPage extends StatefulWidget {
-  const PlannerPage({super.key, required this.api, required this.refreshTick});
+  const PlannerPage(
+      {super.key,
+      required this.api,
+      required this.refreshTick,
+      this.onChanged});
   final ApiClient api;
   final int refreshTick;
+  final VoidCallback? onChanged;
 
   @override
   State<PlannerPage> createState() => _PlannerPageState();
@@ -18,6 +26,11 @@ class _PlannerPageState extends State<PlannerPage> {
   bool busy = false;
   bool gemini = false;
   double completed = 0;
+  double earned = 0;
+  int shiftCount = 0;
+  List<dynamic> conflicts = [];
+  Map<String, dynamic> profile = {};
+  bool showAllDraft = false;
   String? error;
   int selectedDay = 0;
   final preferences = TextEditingController();
@@ -76,6 +89,10 @@ class _PlannerPageState extends State<PlannerPage> {
         plan = Map<String, dynamic>.from(result['plan'] as Map);
         completed = (result['completed_hours'] as num).toDouble();
         gemini = result['gemini_available'] == true;
+        earned = (result['earned'] as num? ?? 0).toDouble();
+        shiftCount = (result['shift_count'] as num? ?? 0).toInt();
+        conflicts = result['availability_conflicts'] as List? ?? [];
+        profile = Map<String, dynamic>.from(result['profile'] as Map? ?? {});
       });
     } catch (e) {
       if (mounted) {
@@ -176,7 +193,7 @@ class _PlannerPageState extends State<PlannerPage> {
                           decoration:
                               const InputDecoration(labelText: 'Title')),
                       DropdownButtonFormField<int>(
-                      isExpanded: true,
+                          isExpanded: true,
                           initialValue: day,
                           decoration: const InputDecoration(labelText: 'Day'),
                           items: List.generate(
@@ -188,7 +205,7 @@ class _PlannerPageState extends State<PlannerPage> {
                           onChanged: (d) => redraw(() => day = d!)),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
-                      isExpanded: true,
+                          isExpanded: true,
                           initialValue: kind,
                           decoration: const InputDecoration(labelText: 'Type'),
                           items: const [
@@ -235,7 +252,7 @@ class _PlannerPageState extends State<PlannerPage> {
                           onChanged: (v) => redraw(() => locked = v)),
                       if (validation != null)
                         Text(validation!,
-                            style: const TextStyle(color: AppPalette.coral)),
+                            style: TextStyle(color: AppPalette.coral)),
                     ]))),
                 actions: [
                   TextButton(
@@ -344,193 +361,521 @@ class _PlannerPageState extends State<PlannerPage> {
   }
 
   Future<void> settings() async {
-    var target = (plan!['target_hours'] as num).toInt();
-    final available = (plan!['availability'] as List)
-        .map((a) => Map<String, dynamic>.from(a as Map))
-        .toList();
-    final result = await showDialog<Map<String, dynamic>>(
-        context: context,
-        builder: (context) => StatefulBuilder(
-            builder: (context, redraw) => AlertDialog(
-                  title: const Text('Your working week'),
-                  content: SizedBox(
-                      width: 500,
-                      child: SingleChildScrollView(
-                          child:
-                              Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text('$target work hours',
-                            style: Theme.of(context).textTheme.titleLarge),
-                        Slider(
-                            value: target.toDouble(),
-                            min: 1,
-                            max: 60,
-                            divisions: 59,
-                            label: '$target h',
-                            onChanged: (v) => redraw(() => target = v.round())),
-                        const Text(
-                            'Choose available days and hours. Events block out time within these windows.'),
-                        for (var d = 0; d < 7; d++)
-                          Builder(builder: (context) {
-                            final matches =
-                                available.where((a) => a['day'] == d);
-                            final window =
-                                matches.isEmpty ? null : matches.first;
-                            return Wrap(
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 4,
-                                children: [
-                                  Checkbox(
-                                      value: window != null,
-                                      onChanged: (v) => redraw(() {
-                                            available.removeWhere(
-                                                (a) => a['day'] == d);
-                                            if (v == true) {
-                                              available.add({
-                                                'day': d,
-                                                'start_hour': 9,
-                                                'end_hour': 18
-                                              });
-                                            }
-                                          })),
-                                  Text(DateFormat('EEE')
-                                      .format(week.add(Duration(days: d)))),
-                                  if (window != null) ...[
-                                    const SizedBox(width: 12),
-                                    DropdownButton<int>(
-                                        value: window['start_hour'] as int,
-                                        items: List.generate(
-                                            24,
-                                            (h) => DropdownMenuItem(
-                                                value: h,
-                                                child: Text(
-                                                    '${h.toString().padLeft(2, '0')}:00'))),
-                                        onChanged: (v) => redraw(() {
-                                              window['start_hour'] = v;
-                                              if ((window['end_hour'] as int) <=
-                                                  v!) {
-                                                window['end_hour'] = v + 1;
-                                              }
-                                            })),
-                                    const Text(' – '),
-                                    DropdownButton<int>(
-                                        value: window['end_hour'] as int,
-                                        items: List.generate(
-                                            24 - (window['start_hour'] as int),
-                                            (i) {
-                                          final h = i +
-                                              (window['start_hour'] as int) +
-                                              1;
-                                          return DropdownMenuItem(
-                                              value: h,
-                                              child: Text(
-                                                  '${h.toString().padLeft(2, '0')}:00'));
-                                        }),
-                                        onChanged: (v) => redraw(
-                                            () => window['end_hour'] = v)),
-                                  ],
-                                ]);
-                          }),
-                        const SizedBox(height: 12),
-                        Text(
-                            'Calendar zone: ${plan!['timezone']}. Times display in your device timezone.'),
-                      ]))),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Cancel')),
-                    FilledButton(
-                        onPressed: () => Navigator.pop(
-                                context, <String, dynamic>{
-                              ...plan!,
-                              'target_hours': target,
-                              'availability': available
-                            }),
-                        child: const Text('Save settings'))
-                  ],
-                )));
-    if (result != null && mounted) await save(result);
+    final saved = await Navigator.push<bool>(context,
+        MaterialPageRoute(builder: (_) => PreferencesPage(api: widget.api)));
+    if (saved == true) {
+      await load();
+      widget.onChanged?.call();
+    }
+  }
+
+  Future<void> logEarnings() async {
+    final saved = await Navigator.push<Map<String, dynamic>>(context,
+        MaterialPageRoute(builder: (_) => ShiftEntryPage(api: widget.api)));
+    if (saved != null) {
+      await load();
+      widget.onChanged?.call();
+    }
   }
 
   Widget panel(Widget child, {Color? color}) => Card(
       color: color,
-      child: Padding(padding: const EdgeInsets.all(20), child: child));
+      child: Padding(padding: const EdgeInsets.all(22), child: child));
+  String money(num value) =>
+      NumberFormat.simpleCurrency(decimalDigits: 0).format(value);
+  Color get accent => Theme.of(context).colorScheme.primary;
+  List<int> get availableDays => (plan?['availability'] as List? ?? [])
+      .map((w) => (w['day'] as num).toInt())
+      .toSet()
+      .toList()
+    ..sort();
+  String get focusLabel =>
+      {
+        'balanced': 'Work + life balance',
+        'earnings': 'Income comes first',
+        'project': 'Make the idea happen',
+        'hours': 'Build a steady routine'
+      }[plan?['focus']] ??
+      'Work + life balance';
+
+  Widget stat(IconData icon, String label, String value, String detail,
+          Color color) =>
+      panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                  color: color.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, size: 19, color: color)),
+          const Spacer(),
+          Icon(Icons.north_east, size: 16, color: AppPalette.muted)
+        ]),
+        const SizedBox(height: 18),
+        Text(value,
+            style: TextStyle(
+                fontSize: 29,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1,
+                color: AppPalette.ink)),
+        const SizedBox(height: 4),
+        Text(label,
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+        const SizedBox(height: 5),
+        Text(detail, style: TextStyle(color: AppPalette.muted, fontSize: 11)),
+      ]));
 
   Widget blockTile(Map<String, dynamic> b, {bool draft = false}) {
-    final start = DateTime.parse(b['start'] as String).toLocal();
-    final end = DateTime.parse(b['end'] as String).toLocal();
+    final start = DateTime.parse(b['start'] as String).toLocal(),
+        end = DateTime.parse(b['end'] as String).toLocal();
     final kind = b['kind'];
-    final color = kind == 'work'
-        ? AppPalette.mint
-        : kind == 'break'
-            ? AppPalette.muted
-            : AppPalette.coral;
     final locked = b['locked'] == true;
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(vertical: 4),
-      leading: CircleAvatar(
-          backgroundColor: color.withValues(alpha: .12),
-          child: Icon(
-              kind == 'work'
-                  ? Icons.work_outline
-                  : kind == 'break'
-                      ? Icons.coffee_outlined
-                      : Icons.event_outlined,
-              color: color)),
-      title: Text(b['title'] as String,
-          style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text(
-          '${DateFormat('EEE h:mm a').format(start)} – ${DateFormat('h:mm a').format(end)}${draft ? ' · Draft' : ''}${(b['notes'] as String? ?? '').isNotEmpty ? '\n${b['notes']}' : ''}'),
-      onTap: busy || draft || locked ? null : () => editBlock(b),
-      trailing: draft
-          ? null
-          : PopupMenuButton<String>(
-              enabled: !busy,
-              onSelected: (value) async {
-                if (value == 'edit') {
-                  await editBlock(b);
-                  return;
-                }
-                if (value == 'lock') {
-                  await save({
-                    ...plan!,
-                    'blocks': blocks
-                        .map((entry) => entry['id'] == b['id']
-                            ? {...entry, 'locked': !locked}
-                            : entry)
-                        .toList()
-                  });
-                  return;
-                }
-                await save({
-                  ...plan!,
-                  'blocks':
-                      blocks.where((entry) => entry['id'] != b['id']).toList()
-                });
-              },
-              itemBuilder: (_) => [
-                if (!locked)
-                  const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                PopupMenuItem(
-                    value: 'lock', child: Text(locked ? 'Unlock' : 'Lock')),
-                if (!locked)
-                  const PopupMenuItem(value: 'delete', child: Text('Delete')),
-              ],
-              icon: Icon(locked ? Icons.lock_outline : Icons.more_horiz),
-            ),
-    );
+    final color = kind == 'work'
+        ? accent
+        : kind == 'event'
+            ? AppPalette.coral
+            : AppPalette.mint;
+    return Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+            color: AppPalette.cream,
+            borderRadius: BorderRadius.circular(16),
+            border: Border(left: BorderSide(color: color, width: 3))),
+        child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            child: ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              leading: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(DateFormat('h:mm').format(start),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 14)),
+                    Text(DateFormat('a').format(start),
+                        style: TextStyle(color: AppPalette.muted, fontSize: 10))
+                  ]),
+              title: Text(b['title'] as String,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 14)),
+              subtitle: Text(
+                  '${draft ? DateFormat('EEE · ').format(start) : ''}${DateFormat('h:mm a').format(start)} – ${DateFormat('h:mm a').format(end)} · ${kind == 'work' ? 'Work' : kind == 'event' ? 'Personal' : 'Recovery'}${(b['notes'] as String? ?? '').isNotEmpty ? '\n${b['notes']}' : ''}',
+                  style: TextStyle(color: AppPalette.muted, fontSize: 12)),
+              onTap: busy || draft || locked ? null : () => editBlock(b),
+              trailing: draft
+                  ? Icon(Icons.auto_awesome, size: 16, color: color)
+                  : PopupMenuButton<String>(
+                      enabled: !busy,
+                      icon: Icon(locked ? Icons.lock_outline : Icons.more_horiz,
+                          size: 20),
+                      itemBuilder: (_) => [
+                            if (!locked)
+                              const PopupMenuItem(
+                                  value: 'edit', child: Text('Edit')),
+                            PopupMenuItem(
+                                value: 'lock',
+                                child: Text(locked ? 'Unlock' : 'Lock')),
+                            if (!locked)
+                              const PopupMenuItem(
+                                  value: 'delete', child: Text('Delete'))
+                          ],
+                      onSelected: (value) async {
+                        if (value == 'edit') {
+                          await editBlock(b);
+                          return;
+                        }
+                        if (value == 'lock') {
+                          await save({
+                            ...plan!,
+                            'blocks': blocks
+                                .map((entry) => entry['id'] == b['id']
+                                    ? {...entry, 'locked': !locked}
+                                    : entry)
+                                .toList()
+                          });
+                          return;
+                        }
+                        await save({
+                          ...plan!,
+                          'blocks': blocks
+                              .where((entry) => entry['id'] != b['id'])
+                              .toList()
+                        });
+                      }),
+            )));
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final entries = blocks
-      ..sort((a, b) => DateTime.parse(a['start'] as String).compareTo(DateTime.parse(b['start'] as String)));
+  Widget hero(double planned, double target) => Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            gradient: const LinearGradient(
+                colors: [Color(0xff142445), Color(0xff273e79)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight)),
+        child: LayoutBuilder(
+            builder: (context, size) => Stack(children: [
+                  if (size.maxWidth > 740)
+                    Positioned(
+                        right: -28,
+                        top: -65,
+                        child: Container(
+                            width: 300,
+                            height: 300,
+                            decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                    color: Colors.white.withValues(alpha: .08),
+                                    width: 45)))),
+                  Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Row(children: [
+                        Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                              Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 11, vertical: 6),
+                                  decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: .1),
+                                      borderRadius: BorderRadius.circular(20)),
+                                  child: const Text('YOUR TIME. YOUR TERMS.',
+                                      style: TextStyle(
+                                          color: Color(0xffb9caff),
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 1.5))),
+                              const SizedBox(height: 18),
+                              Text(
+                                  (plan?['goal_title'] as String? ?? '').isEmpty
+                                      ? 'A little structure.\nA lot more freedom.'
+                                      : plan!['goal_title'] as String,
+                                  style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: size.maxWidth > 700 ? 35 : 28,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -1,
+                                      height: 1.15)),
+                              const SizedBox(height: 14),
+                              const Text(
+                                  'A workweek that fits around the life you actually have.',
+                                  style: TextStyle(
+                                      color: Color(0xffbdc9e1), fontSize: 13)),
+                              const SizedBox(height: 22),
+                              Wrap(spacing: 12, runSpacing: 10, children: [
+                                FilledButton.icon(
+                                    onPressed: busy
+                                        ? null
+                                        : () => generate(
+                                            gemini ? 'gemini' : 'local',
+                                            rebuild: true),
+                                    style: FilledButton.styleFrom(
+                                        backgroundColor:
+                                            const Color(0xffb7f2d5),
+                                        foregroundColor:
+                                            const Color(0xff14342a)),
+                                    icon: const Icon(Icons.auto_awesome,
+                                        size: 18),
+                                    label: const Text('Plan my week')),
+                                OutlinedButton.icon(
+                                    onPressed: busy ? null : logEarnings,
+                                    style: OutlinedButton.styleFrom(
+                                        foregroundColor: Colors.white,
+                                        side: const BorderSide(
+                                            color: Colors.white30)),
+                                    icon: const Icon(Icons.add, size: 18),
+                                    label: const Text('Log earnings'))
+                              ]),
+                            ])),
+                        if (size.maxWidth > 740) ...[
+                          const SizedBox(width: 26),
+                          Container(
+                              width: 205,
+                              padding: const EdgeInsets.all(22),
+                              decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: .08),
+                                  borderRadius: BorderRadius.circular(22),
+                                  border: Border.all(color: Colors.white12)),
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(Icons.verified_user_outlined,
+                                        color: Color(0xffb7f2d5), size: 28),
+                                    const SizedBox(height: 18),
+                                    const Text('Protected time',
+                                        style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w800)),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                        '${7 - availableDays.length} unavailable days\nkept off your work plan.',
+                                        style: const TextStyle(
+                                            color: Color(0xffbdc9e1),
+                                            fontSize: 12,
+                                            height: 1.5)),
+                                    const SizedBox(height: 16),
+                                    Text('$focusLabel →',
+                                        style: const TextStyle(
+                                            color: Color(0xffb7f2d5),
+                                            fontSize: 11))
+                                  ]))
+                        ],
+                      ])),
+                ])),
+      );
+
+  Widget calendar(List<Map<String, dynamic>> entries) {
     final dayEntries = entries
         .where((b) =>
             DateTime.parse(b['start'] as String).toLocal().weekday - 1 ==
             selectedDay)
         .toList();
-    final planned = hours(entries);
-    final target = (plan?['target_hours'] as num? ?? 30).toDouble();
+    final available = availableDays.contains(selectedDay);
+    return panel(
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text("This week's rhythm",
+              style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 4),
+          Text('Work blocks, personal plans, and room to breathe.',
+              style: TextStyle(color: AppPalette.muted, fontSize: 12))
+        ])),
+        IconButton(
+            onPressed: busy ? null : () => editBlock(),
+            tooltip: 'Add event or work',
+            icon: const Icon(Icons.add_circle_outline))
+      ]),
+      const SizedBox(height: 22),
+      Row(
+          children: List.generate(7, (d) {
+        final selected = selectedDay == d;
+        final allowed = availableDays.contains(d);
+        final date = week.add(Duration(days: d));
+        final count = entries
+            .where((b) =>
+                DateTime.parse(b['start'] as String).toLocal().weekday - 1 == d)
+            .length;
+        return Expanded(
+            child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Material(
+                    color: selected ? AppPalette.accent : AppPalette.cream,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => setState(() => selectedDay = d),
+                        child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Column(children: [
+                              Text(DateFormat('E').format(date).substring(0, 1),
+                                  style: TextStyle(
+                                      color: selected
+                                          ? Colors.white70
+                                          : AppPalette.muted,
+                                      fontSize: 11)),
+                              const SizedBox(height: 7),
+                              Text('${date.day}',
+                                  style: TextStyle(
+                                      color: selected
+                                          ? Colors.white
+                                          : AppPalette.ink,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800)),
+                              const SizedBox(height: 8),
+                              Icon(
+                                  !allowed
+                                      ? Icons.lock_outline
+                                      : count > 0
+                                          ? Icons.circle
+                                          : Icons.remove,
+                                  size: 8,
+                                  color: selected
+                                      ? Colors.white
+                                      : !allowed
+                                          ? AppPalette.muted
+                                          : accent)
+                            ]))))));
+      })),
+      const SizedBox(height: 24),
+      Row(children: [
+        Expanded(
+            child: Text(
+                DateFormat('EEEE, MMM d')
+                    .format(week.add(Duration(days: selectedDay))),
+                style: const TextStyle(fontWeight: FontWeight.w800))),
+        Text(available ? 'Available' : 'Protected day',
+            style: TextStyle(
+                color: available ? AppPalette.mint : AppPalette.muted,
+                fontSize: 11))
+      ]),
+      const SizedBox(height: 16),
+      if (dayEntries.isEmpty)
+        Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 34),
+            decoration: BoxDecoration(
+                color: AppPalette.cream,
+                borderRadius: BorderRadius.circular(18)),
+            child: Column(children: [
+              Icon(
+                  available ? Icons.event_note_outlined : Icons.shield_outlined,
+                  color: AppPalette.muted,
+                  size: 32),
+              const SizedBox(height: 12),
+              Text(
+                  available
+                      ? 'Your day is a blank canvas.'
+                      : 'This day is protected.',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text(
+                  available
+                      ? 'Add an event, or let the planner find your flow.'
+                      : 'The planner will never assign work here.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppPalette.muted, fontSize: 12))
+            ])),
+      for (final b in dayEntries) blockTile(b),
+      const SizedBox(height: 12),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final item in [
+          ('Work', accent),
+          ('Personal', AppPalette.coral),
+          ('Recovery', AppPalette.mint)
+        ])
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.circle, size: 7, color: item.$2),
+            const SizedBox(width: 5),
+            Text(item.$1,
+                style: TextStyle(color: AppPalette.muted, fontSize: 10))
+          ])
+      ]),
+    ]));
+  }
+
+  Widget assistant() =>
+      panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                  color: AppPalette.purplePale,
+                  borderRadius: BorderRadius.circular(12)),
+              child: Icon(Icons.auto_awesome, color: accent, size: 19)),
+          const SizedBox(width: 10),
+          Expanded(
+              child: Text('Your planning partner',
+                  style: Theme.of(context).textTheme.titleMedium))
+        ]),
+        const SizedBox(height: 14),
+        Text(focusLabel,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+        const SizedBox(height: 8),
+        Text(
+            'Your saved availability and goal guide every suggestion. You review the plan before anything is saved.',
+            style: TextStyle(color: AppPalette.muted, fontSize: 12)),
+        const SizedBox(height: 16),
+        TextField(
+            controller: preferences,
+            enabled: !busy,
+            maxLength: 2000,
+            maxLines: 2,
+            decoration: const InputDecoration(
+                labelText: 'Anything else this week?',
+                hintText: 'Keep Tuesday afternoon free…')),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilledButton.icon(
+              onPressed: busy || !gemini ? null : () => generate('gemini'),
+              icon: const Icon(Icons.auto_awesome, size: 16),
+              label: const Text('Ask Gemini')),
+          OutlinedButton(
+              onPressed: busy ? null : () => generate('local'),
+              child: const Text('Build local plan'))
+        ]),
+        const SizedBox(height: 10),
+        Text(
+            gemini
+                ? 'Gemini connected · Suggestions checked against your rules'
+                : 'Local planner ready · Gemini not connected',
+            style: TextStyle(color: AppPalette.muted, fontSize: 10)),
+        TextButton.icon(
+            onPressed: busy
+                ? null
+                : () => generate(gemini ? 'gemini' : 'local', rebuild: true),
+            icon: const Icon(Icons.refresh, size: 16),
+            label: const Text('Replan future unlocked work')),
+      ]));
+
+  Widget inbox() =>
+      panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+              child: Text('The idea shelf',
+                  style: Theme.of(context).textTheme.titleLarge)),
+          IconButton(
+              onPressed: busy ? null : addIdea,
+              tooltip: 'Capture idea',
+              icon: const Icon(Icons.add))
+        ]),
+        Text('Turn “one day” into time on your calendar.',
+            style: TextStyle(color: AppPalette.muted, fontSize: 12)),
+        const SizedBox(height: 16),
+        if (ideas.isEmpty)
+          Container(
+              padding: const EdgeInsets.all(18),
+              width: double.infinity,
+              decoration: BoxDecoration(
+                  color: AppPalette.cream,
+                  borderRadius: BorderRadius.circular(15)),
+              child: Column(children: [
+                Icon(Icons.lightbulb_outline, color: accent),
+                const SizedBox(height: 8),
+                const Text('Something on your mind?',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+                TextButton(
+                    onPressed: busy ? null : addIdea,
+                    child: const Text('Capture idea'))
+              ])),
+        for (final idea in ideas)
+          ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.lightbulb_outline, color: accent),
+              title: Text(idea['title'] as String,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w700)),
+              subtitle: Text(
+                  '${idea['minutes']} min · ${idea['priority']} priority',
+                  style: const TextStyle(fontSize: 11)),
+              trailing: IconButton(
+                  tooltip: 'Remove idea',
+                  icon: const Icon(Icons.close, size: 17),
+                  onPressed: busy
+                      ? null
+                      : () => save({
+                            ...plan!,
+                            'ideas': ideas
+                                .where((i) => i['id'] != idea['id'])
+                                .toList()
+                          }))),
+        if (ideas.isNotEmpty)
+          Text('Remove an idea when enough time has been scheduled for it.',
+              style: TextStyle(color: AppPalette.muted, fontSize: 10)),
+      ]));
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = blocks
+      ..sort((a, b) => DateTime.parse(a['start'] as String)
+          .compareTo(DateTime.parse(b['start'] as String)));
+    final planned = hours(entries),
+        target = (plan?['target_hours'] as num? ?? 30).toDouble();
+    final earningsTarget = (plan?['earnings_target'] as num? ?? 0).toDouble();
     final draftBlocks =
         ((preview?['suggestion'] as Map?)?['blocks'] as List? ?? [])
             .map((b) => Map<String, dynamic>.from(b as Map))
@@ -539,44 +884,46 @@ class _PlannerPageState extends State<PlannerPage> {
         child: RefreshIndicator(
             onRefresh: load,
             child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
+                padding: const EdgeInsets.fromLTRB(22, 28, 22, 100),
                 children: [
                   Center(
                       child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 1120),
+                          constraints: const BoxConstraints(maxWidth: 1260),
                           child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Row(children: [
-                                  const LogoBadge(),
-                                  const SizedBox(width: 12),
                                   Expanded(
                                       child: Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                        Text('Your week, with purpose.',
+                                        Text('YOUR WEEK, REIMAGINED',
+                                            style: TextStyle(
+                                                color: AppPalette.muted,
+                                                fontSize: 10,
+                                                letterSpacing: 1.8,
+                                                fontWeight: FontWeight.w700)),
+                                        const SizedBox(height: 7),
+                                        Text('Make work fit your life.',
                                             style: Theme.of(context)
                                                 .textTheme
-                                                .headlineSmall
-                                                ?.copyWith(
-                                                    fontWeight:
-                                                        FontWeight.w800)),
-                                        const Text(
-                                            'GIGOS / WORK & LIFE PLANNER',
-                                            style: TextStyle(
-                                                fontSize: 10,
-                                                letterSpacing: 1.5,
-                                                color: AppPalette.muted))
+                                                .headlineMedium)
                                       ])),
                                   IconButton(
-                                      onPressed: busy || plan == null
-                                          ? null
-                                          : settings,
+                                      tooltip: 'Toggle dark mode',
+                                      onPressed: () => AppTheme.setAccountMode(
+                                          widget.api,
+                                          AppPalette.dark ? 'light' : 'dark'),
+                                      icon: Icon(AppPalette.dark
+                                          ? Icons.light_mode_outlined
+                                          : Icons.dark_mode_outlined)),
+                                  IconButton(
                                       tooltip: 'Availability and target',
+                                      onPressed: busy ? null : settings,
                                       icon: const Icon(Icons.tune))
                                 ]),
-                                const SizedBox(height: 24),
+                                const SizedBox(height: 22),
                                 Row(children: [
                                   IconButton(
                                       onPressed: busy
@@ -592,9 +939,9 @@ class _PlannerPageState extends State<PlannerPage> {
                                       child: Text(
                                           '${DateFormat('MMM d').format(week)} – ${DateFormat('MMM d, yyyy').format(week.add(const Duration(days: 6)))}',
                                           textAlign: TextAlign.center,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium)),
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 13))),
                                   IconButton(
                                       onPressed: busy
                                           ? null
@@ -609,13 +956,13 @@ class _PlannerPageState extends State<PlannerPage> {
                                 if (error != null)
                                   Padding(
                                       padding: const EdgeInsets.symmetric(
-                                          vertical: 12),
+                                          vertical: 14),
                                       child: panel(Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(error!,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                     color: AppPalette.coral)),
                                             TextButton(
                                                 onPressed: busy ? null : load,
@@ -624,292 +971,211 @@ class _PlannerPageState extends State<PlannerPage> {
                                           ]))),
                                 if (plan != null) ...[
                                   const SizedBox(height: 16),
-                                  panel(
-                                      Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            const Text(
-                                                'MAKE ROOM FOR YOUR GOALS',
-                                                style: TextStyle(
-                                                    color: AppPalette.gold,
-                                                    letterSpacing: 1.5,
-                                                    fontSize: 11,
-                                                    fontWeight:
-                                                        FontWeight.bold)),
-                                            const SizedBox(height: 12),
-                                            Text(
-                                                '${planned.toStringAsFixed(1)} / ${target.toStringAsFixed(0)} hours planned',
-                                                style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 27,
-                                                    fontWeight:
-                                                        FontWeight.w800)),
-                                            const SizedBox(height: 12),
-                                            LinearProgressIndicator(
-                                                value: (planned / target)
-                                                    .clamp(0.0, 1.0),
-                                                color: AppPalette.gold,
-                                                backgroundColor: Colors.white24,
-                                                minHeight: 7,
-                                                borderRadius:
-                                                    BorderRadius.circular(8)),
-                                            const SizedBox(height: 12),
-                                            Text(
-                                                '${completed.toStringAsFixed(1)} hours logged in finished shifts · Breaks excluded from planned hours',
-                                                style: const TextStyle(
-                                                    color: Colors.white70)),
-                                          ]),
-                                      color: AppPalette.navy),
-                                  const SizedBox(height: 18),
+                                  hero(planned, target),
+                                  const SizedBox(height: 22),
+                                  LayoutBuilder(builder: (context, box) {
+                                    final columns = box.maxWidth > 900
+                                        ? 4
+                                        : box.maxWidth > 470
+                                            ? 2
+                                            : 1;
+                                    final width = columns == 1
+                                        ? 225.0
+                                        : (box.maxWidth - 14 * (columns - 1)) /
+                                            columns;
+                                    final cards = <Widget>[
+                                      SizedBox(
+                                          width: width,
+                                          child: stat(
+                                              Icons.schedule,
+                                              'Hours planned',
+                                              '${planned.toStringAsFixed(1)} / ${target.toInt()}',
+                                              '${completed.toStringAsFixed(1)} hours actually logged',
+                                              accent)),
+                                      SizedBox(
+                                          width: width,
+                                          child: stat(
+                                              Icons
+                                                  .account_balance_wallet_outlined,
+                                              'Logged earnings',
+                                              money(earned),
+                                              '$shiftCount completed shifts · gross, tips included',
+                                              AppPalette.mint)),
+                                      SizedBox(
+                                          width: width,
+                                          child: stat(
+                                              Icons.flag_outlined,
+                                              'Weekly income goal',
+                                              earningsTarget > 0
+                                                  ? money(earningsTarget)
+                                                  : 'Set a goal',
+                                              earningsTarget > 0
+                                                  ? '${(earned / earningsTarget * 100).clamp(0, 999).toStringAsFixed(0)}% of your goal earned'
+                                                  : 'Add an income target in settings',
+                                              const Color(0xffb286dc))),
+                                      SizedBox(
+                                          width: width,
+                                          child: stat(
+                                              Icons.event_available_outlined,
+                                              'Available days',
+                                              '${availableDays.length} / 7',
+                                              'Unavailable days are never assigned',
+                                              const Color(0xffd79545)))
+                                    ];
+                                    if (columns == 1) {
+                                      return SingleChildScrollView(
+                                          scrollDirection: Axis.horizontal,
+                                          child: Row(children: [
+                                            for (final card in cards)
+                                              Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                          right: 14),
+                                                  child: card)
+                                          ]));
+                                    }
+                                    return Wrap(
+                                        spacing: 14,
+                                        runSpacing: 14,
+                                        children: cards);
+                                  }),
+                                  const SizedBox(height: 20),
                                   Wrap(spacing: 10, runSpacing: 10, children: [
                                     FilledButton.icon(
                                         onPressed:
                                             busy ? null : () => editBlock(),
-                                        icon: const Icon(Icons.add),
+                                        icon: const Icon(Icons.add, size: 17),
                                         label: const Text('Add event / work')),
                                     OutlinedButton.icon(
                                         onPressed: busy ? null : addIdea,
-                                        icon:
-                                            const Icon(Icons.lightbulb_outline),
+                                        icon: const Icon(
+                                            Icons.lightbulb_outline,
+                                            size: 17),
                                         label: const Text('Capture idea'))
                                   ]),
-                                  const SizedBox(height: 18),
-                                  panel(Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(children: [
-                                          const Icon(Icons.auto_awesome,
-                                              color: AppPalette.mint),
-                                          const SizedBox(width: 10),
+                                  if (conflicts.isNotEmpty)
+                                    Padding(
+                                        padding: const EdgeInsets.only(top: 18),
+                                        child: panel(
+                                            Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                      '${conflicts.length} work blocks conflict with your current availability.',
+                                                      style: const TextStyle(
+                                                          fontWeight:
+                                                              FontWeight.w700)),
+                                                  const SizedBox(height: 6),
+                                                  const Text(
+                                                      'Replan unlocked work or edit these blocks. Locked commitments must be moved or unlocked by you.')
+                                                ]),
+                                            color: AppPalette.coralPale)),
+                                  if (preview != null)
+                                    Padding(
+                                        padding: const EdgeInsets.only(top: 20),
+                                        child: panel(
+                                            Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                      'Review your ${preview!['engine']} draft',
+                                                      style: Theme.of(context)
+                                                          .textTheme
+                                                          .titleLarge),
+                                                  const SizedBox(height: 6),
+                                                  Text(
+                                                      '${preview!['planned_hours']} hours planned · ${preview!['shortfall_hours']} hours still unfilled',
+                                                      style: TextStyle(
+                                                          color: AppPalette
+                                                              .muted)),
+                                                  const SizedBox(height: 10),
+                                                  Text((preview!['suggestion']
+                                                          as Map)['explanation']
+                                                      as String),
+                                                  const SizedBox(height: 16),
+                                                  for (final b in (showAllDraft
+                                                      ? draftBlocks
+                                                      : draftBlocks.take(6)))
+                                                    blockTile(b, draft: true),
+                                                  if (draftBlocks.length > 6)
+                                                    TextButton(
+                                                        onPressed: () => setState(
+                                                            () => showAllDraft =
+                                                                !showAllDraft),
+                                                        child: Text(showAllDraft
+                                                            ? 'Show fewer blocks'
+                                                            : 'Show all ${draftBlocks.length} draft blocks')),
+                                                  const SizedBox(height: 12),
+                                                  Wrap(
+                                                      spacing: 10,
+                                                      runSpacing: 8,
+                                                      children: [
+                                                        FilledButton(
+                                                            onPressed: busy ||
+                                                                    draftBlocks
+                                                                        .isEmpty
+                                                                ? null
+                                                                : () => save({
+                                                                      ...plan!,
+                                                                      'blocks':
+                                                                          [
+                                                                        ...preview!['base_blocks']
+                                                                            as List,
+                                                                        ...draftBlocks
+                                                                      ]
+                                                                    }),
+                                                            child: const Text(
+                                                                'Accept & save draft')),
+                                                        TextButton(
+                                                            onPressed: busy
+                                                                ? null
+                                                                : () => setState(
+                                                                    () => preview =
+                                                                        null),
+                                                            child: const Text(
+                                                                'Discard'))
+                                                      ])
+                                                ]),
+                                            color: AppPalette.mintPale)),
+                                  const SizedBox(height: 24),
+                                  LayoutBuilder(builder: (context, box) {
+                                    if (box.maxWidth < 900) {
+                                      return Column(children: [
+                                        calendar(entries),
+                                        const SizedBox(height: 20),
+                                        assistant(),
+                                        const SizedBox(height: 20),
+                                        inbox()
+                                      ]);
+                                    }
+                                    return Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
                                           Expanded(
-                                              child: Text(
-                                                  'Plan the rest of your week',
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .titleLarge))
-                                        ]),
-                                        const SizedBox(height: 8),
-                                        const Text(
-                                            'Your events stay in place. Work and ideas fill your available hours, with recovery breaks between blocks.'),
-                                        const SizedBox(height: 12),
-                                        TextField(
-                                            controller: preferences,
-                                            enabled: !busy,
-                                            maxLength: 2000,
-                                            decoration: const InputDecoration(
-                                                labelText: 'Gemini preferences',
-                                                hintText:
-                                                    'Prefer afternoons; focus on my highest priority ideas'),
-                                            maxLines: 2),
-                                        Wrap(
-                                            spacing: 10,
-                                            runSpacing: 8,
-                                            children: [
-                                              FilledButton.icon(
-                                                  onPressed: busy || !gemini
-                                                      ? null
-                                                      : () =>
-                                                          generate('gemini'),
-                                                  icon: const Icon(
-                                                      Icons.auto_awesome),
-                                                  label:
-                                                      const Text('Ask Gemini')),
-                                              OutlinedButton(
-                                                  onPressed: busy
-                                                      ? null
-                                                      : () => generate('local'),
-                                                  child: const Text(
-                                                      'Build local plan'))
-                                            ]),
-                                        TextButton.icon(
-                                            onPressed: busy
-                                                ? null
-                                                : () => generate(
-                                                    gemini ? 'gemini' : 'local',
-                                                    rebuild: true),
-                                            icon: const Icon(Icons.refresh),
-                                            label: const Text(
-                                                'Replan future unlocked work')),
-                                        const Text(
-                                            'Replanning replaces future unlocked work and breaks only when you accept the draft. Locked blocks and personal events stay in place.',
-                                            style: TextStyle(
-                                                color: AppPalette.muted,
-                                                fontSize: 12)),
-                                        if (!gemini)
-                                          const Padding(
-                                              padding: EdgeInsets.only(top: 8),
-                                              child: Text(
-                                                  'Gemini is not connected yet. The local planner is ready to use.',
-                                                  style: TextStyle(
-                                                      color:
-                                                          AppPalette.muted))),
-                                      ])),
-                                  if (preview != null) ...[
-                                    const SizedBox(height: 18),
-                                    panel(
-                                        Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                  'Review your ${preview!['engine']} draft',
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .titleLarge),
-                                              Text(
-                                                  '${preview!['planned_hours']} hours planned · ${preview!['shortfall_hours']} hours still unfilled'),
-                                              const SizedBox(height: 8),
-                                              Text((preview!['suggestion']
-                                                      as Map)['explanation']
-                                                  as String),
-                                              for (final b in draftBlocks)
-                                                blockTile(b, draft: true),
-                                              const SizedBox(height: 12),
-                                              Wrap(spacing: 10, children: [
-                                                FilledButton(
-                                                    onPressed: busy ||
-                                                            draftBlocks.isEmpty
-                                                        ? null
-                                                        : () => save({
-                                                              ...plan!,
-                                                              'blocks': [
-                                                                ...preview![
-                                                                        'base_blocks']
-                                                                    as List,
-                                                                ...draftBlocks
-                                                              ]
-                                                            }),
-                                                    child: const Text(
-                                                        'Accept & save draft')),
-                                                TextButton(
-                                                    onPressed: busy
-                                                        ? null
-                                                        : () => setState(() =>
-                                                            preview = null),
-                                                    child:
-                                                        const Text('Discard'))
-                                              ]),
-                                            ]),
-                                        color: AppPalette.mintPale),
-                                  ],
-                                  const SizedBox(height: 24),
-                                  Text('Weekly calendar',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleLarge),
-                                  const SizedBox(height: 12),
-                                  SizedBox(
-                                      height: 74,
-                                      child: Row(
-                                          children: List.generate(
-                                              7,
-                                              (d) => Expanded(
-                                                  child: Padding(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                              horizontal: 2),
-                                                      child: Material(
-                                                          color: selectedDay == d
-                                                              ? AppPalette.navy
-                                                              : AppPalette
-                                                                  .paper,
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(14),
-                                                          child: InkWell(
-                                                              borderRadius:
-                                                                  BorderRadius
-                                                                      .circular(
-                                                                          14),
-                                                              onTap: () =>
-                                                                  setState(() =>
-                                                                      selectedDay =
-                                                                          d),
-                                                              child: Column(
-                                                                  mainAxisAlignment:
-                                                                      MainAxisAlignment
-                                                                          .center,
-                                                                  children: [
-                                                                    Text(
-                                                                        DateFormat('E').format(week.add(Duration(
-                                                                            days:
-                                                                                d))),
-                                                                        style: TextStyle(
-                                                                            fontSize:
-                                                                                10,
-                                                                            color: selectedDay == d
-                                                                                ? Colors.white70
-                                                                                : AppPalette.muted)),
-                                                                    Text(
-                                                                        '${week.add(Duration(days: d)).day}',
-                                                                        style: TextStyle(
-                                                                            fontSize:
-                                                                                20,
-                                                                            fontWeight: FontWeight
-                                                                                .bold,
-                                                                            color: selectedDay == d
-                                                                                ? Colors.white
-                                                                                : AppPalette.navy))
-                                                                  ])))))))),
-                                  const SizedBox(height: 12),
-                                  panel(Column(children: [
-                                    if (dayEntries.isEmpty)
-                                      const Padding(
-                                          padding: EdgeInsets.all(24),
-                                          child: Text(
-                                              'A little breathing room. Add a commitment or build your work plan.')),
-                                    for (final b in dayEntries) blockTile(b)
-                                  ])),
-                                  const SizedBox(height: 24),
-                                  Row(children: [
-                                    Expanded(
-                                        child: Text('Idea inbox',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleLarge)),
-                                    TextButton(
-                                        onPressed: busy ? null : addIdea,
-                                        child: const Text('+ Add idea'))
-                                  ]),
-                                  const Text(
-                                      'Ideas count toward work hours when the planner schedules them. Remove an idea once you have scheduled enough time for it.',
-                                      style:
-                                          TextStyle(color: AppPalette.muted)),
-                                  const SizedBox(height: 12),
-                                  panel(Column(children: [
-                                    if (ideas.isEmpty)
-                                      const Padding(
-                                          padding: EdgeInsets.all(20),
-                                          child: Text(
-                                              'Capture a project, errand, or business idea to make time for it.')),
-                                    for (final idea in ideas)
-                                      ListTile(
-                                          contentPadding: EdgeInsets.zero,
-                                          leading: const Icon(
-                                              Icons.lightbulb_outline,
-                                              color: AppPalette.mint),
-                                          title: Text(idea['title'] as String),
-                                          subtitle: Text(
-                                              '${idea['minutes']} min · ${idea['priority']} priority'),
-                                          trailing: IconButton(
-                                              tooltip: 'Remove idea',
-                                              onPressed: busy
-                                                  ? null
-                                                  : () => save({
-                                                        ...plan!,
-                                                        'ideas': ideas
-                                                            .where((i) =>
-                                                                i['id'] !=
-                                                                idea['id'])
-                                                            .toList()
-                                                      }),
-                                              icon: const Icon(Icons.close))),
-                                  ])),
+                                              flex: 6,
+                                              child: calendar(entries)),
+                                          const SizedBox(width: 20),
+                                          Expanded(
+                                              flex: 4,
+                                              child: Column(children: [
+                                                assistant(),
+                                                const SizedBox(height: 20),
+                                                inbox()
+                                              ]))
+                                        ]);
+                                  }),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                      'Your schedule is yours to approve. Income targets are planning goals, not earnings guarantees.',
+                                      style: TextStyle(
+                                          color: AppPalette.muted,
+                                          fontSize: 11)),
                                   const VersionFooter(),
                                 ],
-                              ]))),
+                              ])))
                 ])));
   }
 }

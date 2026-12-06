@@ -6,6 +6,47 @@ GigOS is an independent driver companion for gig-work routes. Its route-board UI
 
 ## Work & life planner (v0.3.0)
 
+### Personal workspace redesign (v0.4.0)
+
+GigOS now opens on a responsive overview with a weekly agenda, protected days,
+logged shift earnings, hour and income targets, an idea shelf, and a planning
+panel. Desktop screens have sidebar navigation; phones use bottom navigation.
+Light, dark, and device appearance modes update the full workspace. The selected
+mode is saved locally and synced to account preferences when available.
+
+**Settings → Availability & goals** saves recurring availability for every week
+and device. An unchecked day is unavailable to the planners. The backend loads
+these account rules itself, so stale or altered weekly payloads cannot override
+them. Existing work that conflicts with changed rules is flagged. Replanning
+removes future unlocked work before making a draft; locked conflicting work must
+be moved or unlocked by the user. Personal events remain valid on unavailable
+work days. If the available windows cannot hold the hour target, the plan shows
+the shortfall.
+
+Choose balanced, income, project, or work-hour focus, name a goal, and optionally
+set a weekly gross earnings target and an estimated hourly rate. Income/hour
+focus dedicates local-planner blocks to gig work; project/balanced focus includes
+prioritized ideas. Gemini receives these goals and saved planning notes in
+addition to the weekly calendar. Earnings targets/rates are user assumptions,
+not demand predictions or guaranteed income. The hour budget remains a limit.
+
+**Mileage is manual by default.** End a live shift or log a completed one with
+explicit start/end dates and times, gross earnings, included tips, expenses,
+and confirmed mileage. Choose total miles or starting/ending odometer readings.
+GPS is opt-in under mileage preferences, requires a separate start action during
+a live shift, and works only while the PWA is active. A final mileage total can
+always be corrected. Confirmed miles drive the vehicle's fuel estimate.
+
+Gross earnings already include tips; the tip field is a breakdown, not additional
+income. Overview earnings count finished shifts in the selected week, attributed
+to the week in which the shift ends. Logged hours count the portion within the
+week. Planning rules use the account's IANA timezone; calendar display and manual
+time entry use the device timezone.
+
+New authenticated endpoints: `GET /preferences` and `PUT /preferences`, with
+version checks for edits from multiple devices. Migration `202612060008` adds
+account preferences without replacing existing calendars, shifts, or accounts.
+
 The app opens on **Plan**, your weekly scheduling dashboard. Set a work target
 (30 hours by default), choose available days and hours, add personal commitments,
 and capture ideas with estimated duration and priority. Work, events, and recovery

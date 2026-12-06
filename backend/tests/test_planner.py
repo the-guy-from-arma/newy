@@ -11,7 +11,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.models import User
 from app.security import get_current_user
-from app.planning import Block, WeekPlan, Idea, Suggestion, local_suggestion, validate_suggestion, validate_week, minutes
+from app.planning import Block, WeekPlan, Idea, Suggestion, Availability, local_suggestion, validate_suggestion, validate_week, minutes
 from app.routers import planner
 
 WEEK = date(2030, 1, 7)
@@ -46,7 +46,7 @@ def test_repeated_planning_does_not_duplicate_full_week():
 
 
 def test_existing_work_gets_recovery_gap():
-    plan = WeekPlan(blocks=[event(start="2030-01-07T08:00:00-05:00", end="2030-01-07T09:00:00-05:00", kind="work")])
+    plan = WeekPlan(availability=[Availability(day=0, start_hour=8, end_hour=18)], blocks=[event(start="2030-01-07T08:00:00-05:00", end="2030-01-07T09:00:00-05:00", kind="work")])
     result = local_suggestion(WEEK, plan, NOW)
     assert result.blocks[0].start >= plan.blocks[0].end + timedelta(minutes=15)
 

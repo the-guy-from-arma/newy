@@ -4,21 +4,34 @@ import 'package:http/http.dart' as http;
 
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL',
     defaultValue: 'http://localhost:8000');
-const appVersionLabel = 'v0.3.1 (Build 6)';
+const appVersionLabel = 'v0.4.0 (Build 7)';
 
 class AppPalette {
-  static const navy = Color(0xff14263d);
-  static const cream = Color(0xfff6f2ea);
-  static const paper = Color(0xfffffdf8);
-  static const gold = Color(0xfff6c667);
-  static const mint = Color(0xff59a58c);
-  static const mintPale = Color(0xffe5f3ee);
-  static const coral = Color(0xffd56552);
-  static const coralPale = Color(0xfffde8e2);
-  static const bluePale = Color(0xffe5eeff);
-  static const purplePale = Color(0xffeee8f7);
-  static const muted = Color(0xff657184);
-  static const line = Color(0xffe7dfd2);
+  static bool dark = false;
+  static const solid = Color(0xff14223c);
+  static Color get ink =>
+      dark ? const Color(0xffedf2fc) : const Color(0xff172941);
+  static Color get cream =>
+      dark ? const Color(0xff0b1323) : const Color(0xfff3f6fc);
+  static Color get paper => dark ? const Color(0xff121e32) : Colors.white;
+  static const gold = Color(0xffffc46b);
+  static Color get mint =>
+      dark ? const Color(0xff70dfb1) : const Color(0xff228762);
+  static Color get mintPale =>
+      dark ? const Color(0xff16372f) : const Color(0xffe5f6ee);
+  static Color get coral =>
+      dark ? const Color(0xffffa399) : const Color(0xffc55649);
+  static Color get coralPale =>
+      dark ? const Color(0xff3c242c) : const Color(0xffffeee9);
+  static Color get bluePale =>
+      dark ? const Color(0xff1c2a4a) : const Color(0xffeaf0ff);
+  static Color get purplePale =>
+      dark ? const Color(0xff2c2345) : const Color(0xfff0ebff);
+  static Color get muted =>
+      dark ? const Color(0xffa5b3cb) : const Color(0xff65758c);
+  static Color get line =>
+      dark ? const Color(0xff27354c) : const Color(0xffe4eaf2);
+  static const accent = Color(0xff476bfa);
 }
 
 class ApiClient {
@@ -66,12 +79,13 @@ class LogoBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context); // Rebuild semantic palette colors when appearance changes.
     return SizedBox(
       width: size,
       height: size,
       child: Container(
         decoration: BoxDecoration(
-          color: AppPalette.navy,
+          color: AppPalette.solid,
           borderRadius: BorderRadius.circular(size * .30),
           boxShadow: const [
             BoxShadow(
@@ -91,8 +105,9 @@ class VersionFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.only(top: 24, bottom: 4),
+    Theme.of(context); // Rebuild semantic palette colors when appearance changes.
+    return Padding(
+      padding: const EdgeInsets.only(top: 24, bottom: 4),
       child: Text(
         'GigOS $appVersionLabel',
         textAlign: TextAlign.center,
