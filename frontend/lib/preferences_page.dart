@@ -53,7 +53,14 @@ class _PreferencesPageState extends State<PreferencesPage> {
           as Map<String, dynamic>;
       if (!mounted) return;
       setState(() {
-        profile = result;
+        profile = {
+          'max_shift_minutes': 240,
+          'min_shift_gap_minutes': 120,
+          'max_shifts_per_day': 1,
+          'rush_preset': 'both',
+          'humor_enabled': true,
+          ...result,
+        };
         title.text = result['goal_title'] as String? ?? '';
         target.text = '${result['earnings_target'] ?? 0}';
         rate.text = '${result['hourly_estimate'] ?? 25}';
@@ -272,6 +279,116 @@ class _PreferencesPageState extends State<PreferencesPage> {
                                   validator: (v) => (v ?? '').trim().isEmpty
                                       ? 'Enter your timezone'
                                       : null),
+                            ]),
+                        section(
+                            'Rush hour. Not a survival challenge.',
+                            'Choose a recurring window, then replan your week. Presets are clipped to your availability. Breaks count toward the shift limit. A 30-hour target may leave a shortfall.',
+                            [
+                              DropdownButtonFormField<String>(
+                                  initialValue:
+                                      profile!['rush_preset'] as String? ??
+                                          'both',
+                                  isExpanded: true,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Shift preset'),
+                                  items: const [
+                                    DropdownMenuItem(
+                                        value: 'lunch',
+                                        child: Text(
+                                            'Lunch Money Heist · 11 am–2 pm')),
+                                    DropdownMenuItem(
+                                        value: 'dinner',
+                                        child: Text('Dinner Dash · 5–9 pm')),
+                                    DropdownMenuItem(
+                                        value: 'both',
+                                        child: Text('Lunch or dinner rush')),
+                                    DropdownMenuItem(
+                                        value: 'munchies',
+                                        child:
+                                            Text('Munchie Patrol · 8–11 pm')),
+                                    DropdownMenuItem(
+                                        value: 'flexible',
+                                        child: Text('Any available time')),
+                                  ],
+                                  onChanged: busy
+                                      ? null
+                                      : (v) => setState(
+                                          () => profile!['rush_preset'] = v)),
+                              const SizedBox(height: 16),
+                              const Text(
+                                  'Lunch and dinner: general DoorDash / Uber delivery guidance, not measured local demand. Munchie Patrol is experimental: snack cravings are not a forecasting model.'),
+                              const SizedBox(height: 16),
+                              DropdownButtonFormField<int>(
+                                  isExpanded: true,
+                                  initialValue:
+                                      profile!['max_shift_minutes'] as int? ??
+                                          240,
+                                  decoration: const InputDecoration(
+                                      labelText:
+                                          'Maximum shift, including breaks'),
+                                  items: [
+                                    for (final m in [60, 120, 180, 240])
+                                      DropdownMenuItem(
+                                          value: m,
+                                          child: Text('${m ~/ 60} hours'))
+                                  ],
+                                  onChanged: busy
+                                      ? null
+                                      : (v) => setState(() =>
+                                          profile!['max_shift_minutes'] = v)),
+                              const SizedBox(height: 16),
+                              DropdownButtonFormField<int>(
+                                  isExpanded: true,
+                                  initialValue:
+                                      profile!['max_shifts_per_day'] as int? ??
+                                          1,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Shifts per day'),
+                                  items: const [
+                                    DropdownMenuItem(
+                                        value: 1,
+                                        child: Text('One shift · default')),
+                                    DropdownMenuItem(
+                                        value: 2,
+                                        child:
+                                            Text('Up to two · with recovery'))
+                                  ],
+                                  onChanged: busy
+                                      ? null
+                                      : (v) => setState(() =>
+                                          profile!['max_shifts_per_day'] = v)),
+                              const SizedBox(height: 16),
+                              DropdownButtonFormField<int>(
+                                  isExpanded: true,
+                                  initialValue:
+                                      profile!['min_shift_gap_minutes']
+                                              as int? ??
+                                          120,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Recovery between shifts'),
+                                  items: [
+                                    for (var h = 1; h <= 12; h++)
+                                      DropdownMenuItem(
+                                          value: h * 60,
+                                          child: Text('$h hours'))
+                                  ],
+                                  onChanged: busy
+                                      ? null
+                                      : (v) => setState(() =>
+                                          profile!['min_shift_gap_minutes'] =
+                                              v)),
+                              SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title:
+                                      const Text('Give GigOS a sense of humor'),
+                                  subtitle: const Text(
+                                      'Snack breaks, yes. Main-character burnout, no.'),
+                                  value: profile!['humor_enabled'] as bool? ??
+                                      true,
+                                  onChanged: busy
+                                      ? null
+                                      : (v) => setState(
+                                          () => profile!['humor_enabled'] = v)),
                             ]),
                         section(
                             'Choose what this week is for.',

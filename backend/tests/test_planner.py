@@ -26,7 +26,7 @@ def test_full_target_around_locked_commitment_and_ideas():
     plan = WeekPlan(blocks=[event()], ideas=[Idea(id="idea", title="Build business", minutes=90, priority="high")])
     suggestion = local_suggestion(WEEK, plan, NOW)
     validate_suggestion(WEEK, plan, suggestion, NOW)
-    assert sum(minutes(b) for b in suggestion.blocks if b.kind == "work") == 1800
+    assert sum(minutes(b) for b in suggestion.blocks if b.kind == "work") < 1800
     assert suggestion.blocks[0].title == "Build business"
     assert plan.blocks[0].locked
     assert any(b.kind == "break" for b in suggestion.blocks)
@@ -46,7 +46,7 @@ def test_repeated_planning_does_not_duplicate_full_week():
 
 
 def test_existing_work_gets_recovery_gap():
-    plan = WeekPlan(availability=[Availability(day=0, start_hour=8, end_hour=18)], blocks=[event(start="2030-01-07T08:00:00-05:00", end="2030-01-07T09:00:00-05:00", kind="work")])
+    plan = WeekPlan(max_shifts_per_day=2, availability=[Availability(day=0, start_hour=8, end_hour=18)], blocks=[event(start="2030-01-07T08:00:00-05:00", end="2030-01-07T09:00:00-05:00", kind="work")])
     result = local_suggestion(WEEK, plan, NOW)
     assert result.blocks[0].start >= plan.blocks[0].end + timedelta(minutes=15)
 
@@ -76,7 +76,7 @@ def test_ai_cannot_bypass_breaks_by_splitting_work():
     a = Block(id="a", title="Work", kind="work", start="2030-01-07T09:00:00-05:00", end="2030-01-07T10:00:00-05:00")
     b = a.model_copy(update={"id": "b", "start": a.end, "end": a.end + timedelta(hours=1)})
     with pytest.raises(ValueError, match="recovery"):
-        validate_suggestion(WEEK, WeekPlan(), Suggestion(blocks=[a, b], explanation=""), NOW)
+        validate_suggestion(WEEK, WeekPlan(rush_preset="flexible"), Suggestion(blocks=[a, b], explanation=""), NOW)
 
 
 @pytest.fixture
@@ -123,7 +123,7 @@ def test_preview_does_not_save_and_gemini_not_configured(client):
     payload = {"plan": WeekPlan().model_dump(mode="json"), "engine": "local"}
     response = c.post(path + "/preview", json=payload)
     assert response.status_code == 200
-    assert response.json()["planned_hours"] == 30
+    assert 0 < response.json()["planned_hours"] < 30
     assert c.get(path).json()["plan"]["blocks"] == []
     payload["engine"] = "gemini"
     with patch.object(planner.settings, "gemini_api_key", ""):
@@ -157,3 +157,31 @@ def test_planner_requires_authentication():
     app.include_router(planner.router)
     with TestClient(app) as c:
         assert c.get(f"/planner/weeks/{WEEK}").status_code == 401
+
+
+def test_session_ceiling_includes_breaks_and_cannot_be_split_away():
+    from app.planning import validate_shift_limits
+    a = event(kind="work", start="2030-01-07T11:00:00-05:00", end="2030-01-07T12:20:00-05:00")
+    blocks = [a.model_copy(update={"id": str(i), "start": a.start + timedelta(minutes=95*i), "end": a.end + timedelta(minutes=95*i)}) for i in range(3)]
+    with pytest.raises(ValueError, match="elapsed-time"):
+        validate_shift_limits(WeekPlan(), blocks)
+
+
+def test_rush_presets_clip_to_availability_and_preserve_recovery():
+    from app.planning import sessions
+    plan = WeekPlan(max_shifts_per_day=2, availability=[Availability(day=0, start_hour=12, end_hour=21)])
+    result = local_suggestion(WEEK, plan, NOW)
+    groups = sessions(plan, result.blocks)
+    assert len(groups) == 2
+    assert groups[0][0].start.hour == 17  # noon local, clipped lunch
+    assert groups[1][0].start - groups[0][-1].end >= timedelta(hours=2)
+    for group in groups:
+        assert group[-1].end - group[0].start <= timedelta(hours=4)
+    assert all(b.start.astimezone(__import__('zoneinfo').ZoneInfo(plan.timezone)).weekday() == 0 for b in result.blocks)
+
+
+def test_shorter_shift_and_plain_break_copy():
+    plan = WeekPlan(max_shift_minutes=120, humor_enabled=False, rush_preset="dinner", availability=[Availability(day=0, start_hour=9, end_hour=22)])
+    result = local_suggestion(WEEK, plan, NOW)
+    assert result.blocks[-1].end - result.blocks[0].start <= timedelta(hours=2)
+    assert any(b.title == "Recovery break" for b in result.blocks)

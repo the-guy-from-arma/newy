@@ -172,6 +172,14 @@ void main() {
         isFalse);
     await tester.tap(find.byKey(const ValueKey('available-0')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Lunch or dinner rush'), 250,
+        scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Lunch or dinner rush'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lunch or dinner rush'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dinner Dash · 5–9 pm').last);
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Save my preferences'), 350,
         scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
@@ -181,6 +189,9 @@ void main() {
     expect(days.contains(5), isFalse);
     expect(days.contains(0), isFalse);
     expect(api.profile['version'], 1);
+    expect(api.profile['max_shift_minutes'], 240);
+    expect(api.profile['max_shifts_per_day'], 1);
+    expect(api.profile['rush_preset'], 'dinner');
   });
 
   testWidgets(

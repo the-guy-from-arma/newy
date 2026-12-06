@@ -44,6 +44,11 @@ class Availability(BaseModel):
 class WeekPlan(BaseModel):
     version: int = Field(default=0, ge=0)
     timezone: str = "America/New_York"
+    max_shift_minutes: int = Field(default=240, ge=60, le=240)
+    min_shift_gap_minutes: int = Field(default=120, ge=60, le=720)
+    max_shifts_per_day: int = Field(default=1, ge=1, le=2)
+    rush_preset: Literal["lunch", "dinner", "both", "munchies", "flexible"] = "both"
+    humor_enabled: bool = True
     target_hours: int = Field(default=30, ge=1, le=60)
     focus: Literal["balanced", "earnings", "project", "hours"] = "balanced"
     goal_title: str = Field(default="", max_length=160)
@@ -119,6 +124,43 @@ def windows(week: date, plan: WeekPlan):
     return sorted(result)
 
 
+def sessions(plan, blocks):
+    ordered = sorted((b for b in blocks if b.kind == "work"), key=lambda b: b.start)
+    result = []
+    for block in ordered:
+        if result and (block.start - result[-1][-1].end).total_seconds() < plan.min_shift_gap_minutes * 60:
+            result[-1].append(block)
+        else:
+            result.append([block])
+    return result
+
+
+def validate_shift_limits(plan, blocks):
+    counts = {}
+    for session in sessions(plan, blocks):
+        elapsed = (session[-1].end.astimezone(timezone.utc) - session[0].start.astimezone(timezone.utc)).total_seconds() / 60
+        if elapsed > plan.max_shift_minutes + .01:
+            raise ValueError("Shift exceeds your elapsed-time limit, including breaks. Leave the full recovery gap between shifts.")
+        day = session[0].start.astimezone(ZoneInfo(plan.timezone)).date()
+        counts[day] = counts.get(day, 0) + 1
+        if counts[day] > plan.max_shifts_per_day:
+            raise ValueError("Too many shifts in one day. Check your shift limits in Settings.")
+
+
+def rush_windows(week, plan):
+    periods = {"lunch": [(11, 14)], "dinner": [(17, 21)],
+               "both": [(11, 14), (17, 21)], "munchies": [(20, 23)], "flexible": [(0, 24)]}
+    tz = ZoneInfo(plan.timezone)
+    result = []
+    for start, end in windows(week, plan):
+        midnight = datetime.combine(start.date(), time(), tz)
+        for a, z in periods[plan.rush_preset]:
+            left, right = max(start, midnight + timedelta(hours=a)), min(end, midnight + timedelta(hours=z))
+            if left < right:
+                result.append((left.astimezone(timezone.utc), right.astimezone(timezone.utc)))
+    return sorted(result)
+
+
 def validate_suggestion(week: date, plan: WeekPlan, suggestion: Suggestion, now: datetime):
     validate_week(week, plan.model_copy(update={"blocks": plan.blocks + suggestion.blocks}))
     ids = [b.id for b in plan.blocks + suggestion.blocks] + [i.id for i in plan.ideas]
@@ -137,6 +179,10 @@ def validate_suggestion(week: date, plan: WeekPlan, suggestion: Suggestion, now:
             raise ValueError("Planner scheduled outside availability")
         if b.kind == "work" and minutes(b) > 80:
             raise ValueError("Work blocks cannot exceed 80 minutes without a break")
+    validate_shift_limits(plan, [b for b in plan.blocks + suggestion.blocks if b.end > now])
+    for b in suggestion.blocks:
+        if not any(a <= b.start and b.end <= z for a, z in rush_windows(week, plan)):
+            raise ValueError("Planner scheduled outside your selected rush preset")
     work = sum(minutes(b) for b in plan.blocks + suggestion.blocks if b.kind == "work")
     if work > plan.target_hours * 60 + .01:
         raise ValueError("Plan exceeds the weekly work target")
@@ -158,23 +204,26 @@ def local_suggestion(week: date, plan: WeekPlan, now: datetime):
     blocks = []
     ideas = sorted(plan.ideas, key=lambda i: {"high": 0, "normal": 1, "low": 2}[i.priority])
     tasks = [[i.title, i.minutes] for i in ideas] if plan.focus in ("balanced", "project") else []
-    for start, end in windows(week, plan):
+    for start, end in rush_windows(week, plan):
         cursor = max(start, now).replace(second=0, microsecond=0)
         if cursor < now:
             cursor += timedelta(minutes=1)
-        while remaining > 0 and cursor + timedelta(minutes=min(15, remaining)) <= end and len(blocks) < 98:
-            occupied = sorted(plan.blocks + blocks, key=lambda b: b.start)
-            conflict = next((b for b in occupied if b.start < cursor + timedelta(minutes=15) and b.end + timedelta(minutes=15 if b.kind == "work" else 0) > cursor), None)
-            if conflict:
-                cursor = conflict.end + timedelta(minutes=15)
-                continue
-            next_start = min([b.start - timedelta(minutes=15) for b in occupied if b.start >= cursor] + [end])
-            length = min(80, remaining, (next_start - cursor).total_seconds() / 60)
+        occupied = sorted(plan.blocks + blocks, key=lambda b: b.start)
+        existing_sessions = sessions(plan, occupied)
+        day = cursor.astimezone(ZoneInfo(plan.timezone)).date()
+        if sum(group[0].start.astimezone(ZoneInfo(plan.timezone)).date() == day for group in existing_sessions) >= plan.max_shifts_per_day:
+            continue
+        # A new session requires the full recovery interval on both sides.
+        for b in occupied:
+            pad = timedelta(minutes=plan.min_shift_gap_minutes if b.kind == "work" else 0)
+            if b.start - pad <= cursor < b.end + pad:
+                cursor = b.end + pad
+        next_start = min([b.start - timedelta(minutes=plan.min_shift_gap_minutes if b.kind == "work" else 0) for b in occupied if b.start >= cursor] + [end])
+        deadline = min(end, next_start, cursor + timedelta(minutes=plan.max_shift_minutes))
+        while remaining > 0 and cursor + timedelta(minutes=min(15, remaining)) <= deadline and len(blocks) < 98:
+            length = min(80, remaining, (deadline - cursor).total_seconds() / 60)
             if tasks:
                 length = min(length, tasks[0][1])
-            if length < 15 and length != remaining and not (tasks and length == tasks[0][1]):
-                cursor += timedelta(minutes=15)
-                continue
             title = tasks[0][0] if tasks else ("Gig earnings block" if plan.focus == "earnings" else "Gig work")
             stop = cursor + timedelta(minutes=length)
             blocks.append(Block(id=uuid4().hex, title=title, kind="work", start=cursor, end=stop))
@@ -183,10 +232,11 @@ def local_suggestion(week: date, plan: WeekPlan, now: datetime):
                 tasks[0][1] -= length
                 if tasks[0][1] <= 0:
                     tasks.pop(0)
-            if remaining > 0 and stop + timedelta(minutes=15) <= next_start:
-                blocks.append(Block(id=uuid4().hex, title="Recovery break", kind="break", start=stop, end=stop + timedelta(minutes=15)))
+            # No trailing break: recovery is included in the session ceiling.
+            if remaining > 0 and stop + timedelta(minutes=30) <= deadline:
+                blocks.append(Block(id=uuid4().hex, title="Snack break. For you this time." if plan.humor_enabled else "Recovery break", kind="break", start=stop, end=stop + timedelta(minutes=15)))
             cursor = stop + timedelta(minutes=15)
     focus_note = "Earnings work gets your available time; ideas stay in the inbox." if plan.focus == "earnings" else "Work-hour focus keeps ideas in the inbox." if plan.focus == "hours" else "Ideas are included in work hours, highest priority first."
-    result = Suggestion(blocks=blocks, explanation=f"Built around your saved commitments and recurring availability. {focus_note} Recovery breaks do not count toward your target.")
+    result = Suggestion(blocks=blocks, explanation=f"Built around your saved commitments and recurring availability. {focus_note} Recovery breaks count toward your shift ceiling, not your work-hour target. Your limits win over the weekly target; any shortfall stays visible. Lunch 11–2 and dinner 5–9 are general delivery-platform guidance, not local demand predictions. Munchie Patrol is an experimental late-night option.")
     validate_suggestion(week, plan, result, now)
     return result

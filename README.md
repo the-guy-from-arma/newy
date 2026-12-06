@@ -6,6 +6,24 @@ GigOS is an independent driver companion for gig-work routes. Its route-board UI
 
 ## Work & life planner (v0.3.0)
 
+### Short shifts and rush presets (v0.5.0)
+
+Open **Rush presets & limits** on the overview, or Settings → Availability & goals.
+Select lunch (11 am–2 pm), dinner (5–9 pm), either rush, experimental late-night
+Munchie Patrol (8–11 pm), or flexible availability. Windows use the account timezone
+and are clipped to recurring availability. Lunch/dinner are general guidance from
+[DoorDash](https://dasher.doordash.com/en-us/blog/busiest-hours-days-to-dash) and
+[Uber](https://help.uber.com/driving-and-delivering/article/food-delivery-best-times-and-tips?nodeId=f9e19e62-9704-46cd-8db4-6390650d5ad5),
+not local demand statistics. The late-night preset is experimental.
+
+Defaults: four-hour elapsed shift ceiling including breaks, one shift per day,
+and two hours recovery between separate shifts. Choose a shorter ceiling or
+explicitly allow two shifts per day. Both planners enforce these rules on the
+server and show a weekly target shortfall rather than stretching shifts.
+Replan to replace old unlocked work; locked work must be adjusted manually if it
+exceeds new limits. Actual historical shift logs remain unrestricted. Playful
+break titles can be disabled using the humor switch.
+
 ### Personal workspace redesign (v0.4.0)
 
 GigOS now opens on a responsive overview with a weekly agenda, protected days,

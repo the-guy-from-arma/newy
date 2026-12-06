@@ -559,8 +559,8 @@ class _PlannerPageState extends State<PlannerPage> {
                                       letterSpacing: -1,
                                       height: 1.15)),
                               const SizedBox(height: 14),
-                              const Text(
-                                  'A workweek that fits around the life you actually have.',
+                              Text(
+                                  '${(plan?["max_shift_minutes"] as num? ?? 240) / 60}h shift ceiling · ${plan?["max_shifts_per_day"] ?? 1} shift(s)/day. Change rush presets in Settings.',
                                   style: TextStyle(
                                       color: Color(0xffbdc9e1), fontSize: 13)),
                               const SizedBox(height: 22),
@@ -586,7 +586,11 @@ class _PlannerPageState extends State<PlannerPage> {
                                         side: const BorderSide(
                                             color: Colors.white30)),
                                     icon: const Icon(Icons.add, size: 18),
-                                    label: const Text('Log earnings'))
+                                    label: const Text('Log earnings')),
+                                TextButton(
+                                    onPressed: busy ? null : settings,
+                                    child: const Text('Rush presets & limits',
+                                        style: TextStyle(color: Colors.white)))
                               ]),
                             ])),
                         if (size.maxWidth > 740) ...[

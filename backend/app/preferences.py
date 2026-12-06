@@ -11,6 +11,11 @@ from app.planning import WeekPlan, Availability
 class Preferences(BaseModel):
     version: int = Field(default=0, ge=0)
     timezone: str = "America/New_York"
+    max_shift_minutes: int = Field(default=240, ge=60, le=240)
+    min_shift_gap_minutes: int = Field(default=120, ge=60, le=720)
+    max_shifts_per_day: int = Field(default=1, ge=1, le=2)
+    rush_preset: Literal["lunch", "dinner", "both", "munchies", "flexible"] = "both"
+    humor_enabled: bool = True
     target_hours: int = Field(default=30, ge=1, le=60)
     availability: list[Availability] = Field(default_factory=lambda: [Availability(day=d) for d in range(5)], max_length=21)
     focus: Literal["balanced", "earnings", "project", "hours"] = "balanced"
@@ -40,5 +45,5 @@ def apply_preferences(db: Session, user_id: int, plan: WeekPlan) -> WeekPlan:
     if not row:
         return plan
     profile = Preferences.model_validate(row.payload)
-    fields = ("timezone", "target_hours", "availability", "focus", "goal_title", "earnings_target", "hourly_estimate")
+    fields = ("timezone", "target_hours", "availability", "focus", "goal_title", "earnings_target", "hourly_estimate", "max_shift_minutes", "min_shift_gap_minutes", "max_shifts_per_day", "rush_preset", "humor_enabled")
     return WeekPlan.model_validate({**plan.model_dump(), **{name: getattr(profile, name) for name in fields}})
